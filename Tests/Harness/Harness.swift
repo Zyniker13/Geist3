@@ -174,41 +174,59 @@ public enum Harness {
         }
     }
 
-    /// An encoding .dat test (§13.2.3's decoding tests).
+    /// An encoding .dat test (§13.2.3's decoding tests). The data holds the
+    /// raw bytes in the declared encoding; decoding happens in M1.
     public struct EncodingCase {
-        public var data: String
+        public var data: [UInt8]
         public var encoding: String
     }
 
     /// Parse an encoding .dat file. Each test is "#data" ... "#encoding" label.
+    /// The data sections hold bytes in the declared encoding, so the file is
+    /// read as raw bytes and split on its ASCII markers.
     public static func parseEncodingTest(_ url: URL) throws -> [EncodingCase] {
-        let text = try String(contentsOf: url, encoding: .utf8)
+        let data = try Data(contentsOf: url)
         var cases: [EncodingCase] = []
-        let lines = text.components(separatedBy: "\n")
-        var dataLines: [String] = []
+        var lines: [Data] = []
+        var current: [UInt8] = []
+        for byte in data {
+            if byte == UInt8(ascii: "\n") {
+                lines.append(Data(current))
+                current = []
+            } else {
+                current.append(byte)
+            }
+        }
+        if !current.isEmpty { lines.append(Data(current)) }
+        // Strip CR left by CRLF line endings.
+        lines = lines.map { var d = $0; if d.last == UInt8(ascii: "\r") { d.removeLast() }; return d }
+
+        var dataBytes: [UInt8] = []
         var encoding: String? = nil
+        var pendingEncoding = false
         var inData = false
         func flush() {
             if let enc = encoding {
-                var data = dataLines.joined(separator: "\n")
-                if data.hasSuffix("\n") { data.removeLast() }
-                cases.append(EncodingCase(data: data, encoding: enc))
+                cases.append(EncodingCase(data: dataBytes, encoding: enc))
             }
-            dataLines = []
+            dataBytes = []
             encoding = nil
             inData = false
         }
         for line in lines {
-            if line == "#data" {
+            let text = String(decoding: line, as: UTF8.self)
+            if text == "#data" {
                 flush()
+                pendingEncoding = false
                 inData = true
-            } else if line == "#encoding" {
-                // The next line is the label; handled by the caller's state.
-                encoding = "PENDING"
-            } else if encoding == "PENDING" {
-                encoding = line
+            } else if text == "#encoding" {
+                pendingEncoding = true
+            } else if pendingEncoding {
+                encoding = text
+                pendingEncoding = false
             } else if inData {
-                dataLines.append(line)
+                dataBytes.append(contentsOf: line)
+                dataBytes.append(0x0A)
             }
         }
         flush()
