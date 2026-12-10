@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M0 (Skeleton, data, and CI)
-- **Last done:** all four harnesses (tokenizer, serializer, encoding, tree construction) green (2026-12-10).
-- **Next step:** M1, the Encoding Standard decoders and sniffing.
+- **Current milestone:** M1 (input stream and encodings)
+- **Last done:** legacy single-byte decoder, §9.1, with hole-pinning tests (2026-12-10).
+- **Next step:** M1's UTF-8 and UTF-16 decoders, then the sniffing algorithm §13.2.3.
 - **Blocked on:** nothing.
 
 ## Starting pass counts (2026-12-10)
