@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The single gate for this repository: build, test, table drift.
+# Must pass locally before every push and in CI.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== swift build =="
+swift build
+
+echo "== swift test =="
+swift test
+
+echo "== generated tables =="
+python3 scripts/gen-tables.py --check
+
+echo "check.sh: all green"
