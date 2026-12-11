@@ -35,6 +35,13 @@ struct InputStream {
         position = min(position + n, chars.count)
     }
 
+    /// Step the position back by one code point (the spec's "reconsume":
+    /// the character was consumed but must be reprocessed by the next
+    /// state). Clamped so it never goes before the start.
+    mutating func reconsume() {
+        if position > 0 { position -= 1 }
+    }
+
     var isEOF: Bool { position >= chars.count }
 }
 

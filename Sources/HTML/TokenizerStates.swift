@@ -781,7 +781,7 @@ extension Tokenizer {
         default:
             emitText("<")
             state = .scriptData
-            stepScriptData(c)
+            stream.reconsume()
         }
     }
 
@@ -796,7 +796,7 @@ extension Tokenizer {
         emitText("<")
         emitText("/")
         state = .scriptData
-        stepScriptData(c)
+        stream.reconsume()
     }
 
     /// The script data end tag name state (§13.2.5.17). An end tag is
@@ -854,7 +854,7 @@ extension Tokenizer {
             return
         }
         state = .scriptData
-        stepScriptData(c)
+        stream.reconsume()
     }
 
     /// The script data escape start dash state (§13.2.5.19).
@@ -866,7 +866,7 @@ extension Tokenizer {
             return
         }
         state = .scriptData
-        stepScriptData(c)
+        stream.reconsume()
     }
 
     /// The script data escaped state (§13.2.5.20).
@@ -900,8 +900,11 @@ extension Tokenizer {
         case "<":
             state = .scriptDataEscapedLessThanSign
         default:
+            // The character is data in the escaped state; emit it here
+            // rather than re-entering a step function (which would consume
+            // it twice).
             state = .scriptDataEscaped
-            stepScriptDataEscaped(c)
+            emitText(String(c))
         }
     }
 
@@ -917,11 +920,11 @@ extension Tokenizer {
                 scriptTempBuffer = ""
                 emitText("<")
                 state = .scriptDataDoubleEscapeStart
-                stepScriptDataDoubleEscapeStart(c)
+                stream.reconsume()
             } else {
                 emitText("<")
                 state = .scriptDataEscaped
-                stepScriptDataEscaped(c)
+                stream.reconsume()
             }
         }
     }
@@ -937,7 +940,7 @@ extension Tokenizer {
         emitText("<")
         emitText("/")
         state = .scriptDataEscaped
-        stepScriptDataEscaped(c)
+        stream.reconsume()
     }
 
     /// The script data escaped end tag name state (§13.2.5.25).
@@ -1038,8 +1041,10 @@ extension Tokenizer {
             state = .scriptDataDoubleEscapedLessThanSign
             emitText("<")
         default:
+            // The character is data; emit it here rather than re-entering
+            // a step function (which would consume it twice).
             state = .scriptDataDoubleEscaped
-            stepScriptDataDoubleEscaped(c)
+            emitText(String(c))
         }
     }
 
@@ -1052,7 +1057,7 @@ extension Tokenizer {
             return
         }
         state = .scriptDataDoubleEscaped
-        stepScriptDataDoubleEscaped(c)
+        stream.reconsume()
     }
 
     /// The script data double escape end state (§13.2.5.31).
@@ -1156,7 +1161,7 @@ extension Tokenizer {
         // Emit "<" and reconsume in the text state.
         currentText.append("<")
         state = rcdata ? .rcdata : .rawtext
-        stepRcDataRawText(c, rcdata: rcdata)
+        stream.reconsume()
     }
 
     /// The RCDATA (§13.2.5.10) and RAWTEXT (§13.2.5.13) end tag open
@@ -1172,7 +1177,7 @@ extension Tokenizer {
         currentText.append("<")
         currentText.append("/")
         state = rcdata ? .rcdata : .rawtext
-        stepRcDataRawText(c, rcdata: rcdata)
+        stream.reconsume()
     }
 
     /// The RCDATA (§13.2.5.11) and RAWTEXT (§13.2.5.14) end tag name
