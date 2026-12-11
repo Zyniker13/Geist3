@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 787/1,792 cases (43.9%); tests16 is 174/197. The script data double escaped dash dash state now closes on `>` and returns to the script data state (§13.2.5.29); tokenizer errors rose to 6,758/6,824. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining tests16 edge cases (the noscript/scripting-off cases), then the adoption agency's tree restructuring, then M4.
+- **Last done:** tree builder at 790/1,792 cases (44.1%); tests1 is 50/112. A heading start tag now closes an open heading (§13.2.6.4.5). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules (close-a-p, headings), the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the in-body button/button-scope and adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
