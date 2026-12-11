@@ -82,6 +82,12 @@ enum TokenizerState: Equatable {
     case cdataSection
     case cdataSectionBracket
     case cdataSectionEnd
+    /// The processing instruction states (§13.2.5.33–§13.2.5.36): "<?"
+    /// treated as a comment whose data is "?target...".
+    case processingInstructionOpen
+    case processingInstructionTarget
+    case processingInstructionBody
+    case processingInstructionRacket
     case tagOpen
     case endTagOpen
     case tagName
@@ -323,6 +329,13 @@ struct Tokenizer {
         case .cdataSection, .cdataSectionBracket, .cdataSectionEnd:
             // An unclosed CDATA section: eof-in-cdata parse error.
             recordError("eof-in-cdata")
+        case .processingInstructionOpen, .processingInstructionTarget,
+             .processingInstructionBody, .processingInstructionRacket:
+            // An unclosed processing instruction: emit the comment and
+            // report eof-in-processing-instruction.
+            convertTempBufferToComment()
+            recordError("eof-in-processing-instruction")
+            emitComment(currentComment)
         default:
             break
         }
@@ -480,6 +493,14 @@ struct Tokenizer {
             stepCDataSectionBracket(c)
         case .cdataSectionEnd:
             stepCDataSectionEnd(c)
+        case .processingInstructionOpen:
+            stepProcessingInstructionOpen(c)
+        case .processingInstructionTarget:
+            stepProcessingInstructionTarget(c)
+        case .processingInstructionBody:
+            stepProcessingInstructionBody(c)
+        case .processingInstructionRacket:
+            stepProcessingInstructionRacket(c)
         }
     }
 

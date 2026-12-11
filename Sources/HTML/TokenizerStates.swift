@@ -21,11 +21,10 @@ extension Tokenizer {
             isEndTag = false
             state = .tagName
         case "?":
-            // A processing instruction: treated as a bogus comment. The
-            // "?" is not invalid-first-character-of-tag-name (that error
-            // is for other invalid first characters).
-            currentComment = String(c)
-            state = .bogusComment
+            // A processing instruction: the temporary buffer is cleared and
+            // the processing instruction open state follows.
+            scriptTempBuffer = ""
+            state = .processingInstructionOpen
         default:
             recordError("invalid-first-character-of-tag-name")
             // Invalid first character: emit "<" as text and reprocess the
@@ -942,6 +941,86 @@ extension Tokenizer {
                                    && !NumericCharacterReferences.isASCIIWhitespace(value)) {
             recordError("control-character-reference")
         }
+    }
+
+    // MARK: - Processing instruction states (§13.2.5.33–§13.2.5.36)
+
+    /// The processing instruction open state (§13.2.5.33).
+    mutating func stepProcessingInstructionOpen(_ c: Character) {
+        stream.consume()
+        if isASCIILetter(c) || c == "_" {
+            scriptTempBuffer = String(c)
+            state = .processingInstructionTarget
+            return
+        }
+        recordError("invalid-first-character-of-processing-instruction-target")
+        convertTempBufferToComment()
+        state = .bogusComment
+        stepBogusComment(c)
+    }
+
+    /// The processing instruction target state (§13.2.5.34).
+    mutating func stepProcessingInstructionTarget(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", " ", "?", ">":
+            // The target ends; check for a disallowed target, then convert
+            // to a comment and enter the bogus comment state.
+            let target = scriptTempBuffer.lowercased()
+            if target == "xml" || target == "xml-stylesheet" {
+                recordError("disallowed-processing-instruction-target")
+            }
+            convertTempBufferToComment()
+            state = .bogusComment
+            // Reconsume in the bogus comment state.
+            stream.reconsume()
+            stepBogusComment(c)
+        default:
+            if isASCIILetter(c) || c == "_" {
+                scriptTempBuffer.append(c)
+            } else {
+                // Not a valid target character: the target ends here.
+                let target = scriptTempBuffer.lowercased()
+                if target == "xml" || target == "xml-stylesheet" {
+                    recordError("disallowed-processing-instruction-target")
+                }
+                convertTempBufferToComment()
+                state = .bogusComment
+                stream.reconsume()
+                stepBogusComment(c)
+            }
+        }
+    }
+
+    /// The processing instruction body state (§13.2.5.35).
+    mutating func stepProcessingInstructionBody(_ c: Character) {
+        stream.consume()
+        if c == "<" {
+            state = .processingInstructionRacket
+            return
+        }
+        scriptTempBuffer.append(c)
+    }
+
+    /// The processing instruction racket state (§13.2.5.36).
+    mutating func stepProcessingInstructionRacket(_ c: Character) {
+        stream.consume()
+        if c == "?" {
+            state = .processingInstructionBody
+            scriptTempBuffer.append("?")
+            return
+        }
+        scriptTempBuffer.append("<")
+        scriptTempBuffer.append(c)
+        state = .processingInstructionBody
+    }
+
+    /// Convert the temporary buffer to a comment: the comment's data is
+    /// "?", followed by the buffer's code points (§13.2.5.33's
+    /// "convert the temporary buffer to a comment").
+    mutating func convertTempBufferToComment() {
+        currentComment = "?" + scriptTempBuffer
+        scriptTempBuffer = ""
     }
 
     // MARK: - CDATA section states (§13.2.5.69–§13.2.5.71)
