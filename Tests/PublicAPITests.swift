@@ -5,12 +5,18 @@ import Testing
 struct PublicAPITests {
     @Test func parseReturnsADocument() {
         let doc = HTMLParser.parse("<p>hello</p>")
-        #expect(doc.children.isEmpty) // the tokenizer is not built yet (M2)
+        // The parser builds a real tree: html > head + body > p > "hello".
+        #expect(!doc.children.isEmpty)
+        if case .element(let html) = doc.children.first {
+            #expect(html.localName == "html")
+        } else {
+            Issue.record("expected an html element")
+        }
     }
 
     @Test func parseBytesReturnsADocument() {
         let doc = HTMLParser.parse(Array("<p>hello</p>".utf8))
-        #expect(doc.children.isEmpty)
+        #expect(!doc.children.isEmpty)
     }
 
     @Test func parseFragmentReturnsNodes() {
