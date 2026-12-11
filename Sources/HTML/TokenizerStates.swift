@@ -972,8 +972,10 @@ extension Tokenizer {
         if hadSemicolon { stream.consume() }
         if digits == 0 {
             // Numeric reference with no digits: absence-of-digits parse
-            // error; emit "&#;" or "&#x;" as text.
+            // error; emit the "&#" (the "&" was consumed by the data state
+            // without being emitted) and the optional "x" as text.
             recordError("absence-of-digits-in-numeric-character-reference")
+            currentText.append("&")
             currentText.append("#")
             if hex { currentText.append("x") }
             state = .data
