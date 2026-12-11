@@ -515,11 +515,27 @@ extension TreeBuilder {
         // (§13.2.6.4.5): if the stack has a ruby element in scope, generate
         // implied end tags; if the current node is not now a ruby element,
         // this is a parse error; then insert the element.
+        // "A start tag whose tag name is one of rb, rtc" (§13.2.6.4.5): if
+        // the stack has a ruby element in scope, generate implied end tags;
+        // if the current node is not now a ruby element, this is a parse
+        // error; then insert the element.
+        // "A start tag whose tag name is one of rp, rt" (§13.2.6.4.5): if the
+        // stack has a ruby element in scope, generate implied end tags except
+        // for rtc elements; if the current node is not now a rtc or ruby
+        // element, this is a parse error; then insert the element.
         if name == "rb" || name == "rtc" || name == "rp" || name == "rt" {
             if hasInScope("ruby") {
-                generateImpliedEndTags()
-                if case .element(let current) = currentNode, current.localName != "ruby" {
-                    recordTreeError("unexpected-ruby-element-start-tag")
+                if name == "rp" || name == "rt" {
+                    generateImpliedEndTags(except: "rtc")
+                    if case .element(let current) = currentNode,
+                       current.localName != "rtc", current.localName != "ruby" {
+                        recordTreeError("unexpected-ruby-element-start-tag")
+                    }
+                } else {
+                    generateImpliedEndTags()
+                    if case .element(let current) = currentNode, current.localName != "ruby" {
+                        recordTreeError("unexpected-ruby-element-start-tag")
+                    }
                 }
             }
             insertHTMLElement(name, attrs)
