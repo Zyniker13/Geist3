@@ -1,14 +1,14 @@
 # Status
 
 - **Current milestone:** M2 (tokenizer)
-- **Last done:** 6,676 of 6,824 html5lib tokenizer cases pass on tokens (97.8%); every §13.2.5 state family implemented (2026-12-11).
-- **Next step:** parse-error tracking with line/column (M2's "Done when" requires error codes), then the remaining edge cases (CDATA, script double-escape corners), then M3.
+- **Last done:** 6,672/6,824 token cases and 6,042/6,824 error-code cases match html5lib; parse-error tracking with line/column implemented (2026-12-11).
+- **Next step:** the remaining error codes (input-stream control/noncharacter errors belong to §13.2.3.2's preprocessing layer), the CDATA state, then M3.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
 
 - Public API: 3/3 pass.
-- Tokenizer: 6,676 of 6,824 cases pass on tokens (97.8%). Every §13.2.5 state family is implemented: data, character references (named with longest-match and the attribute rule, numeric with the Windows-1252 table), RCDATA/RAWTEXT, script data (escape and double-escape), PLAINTEXT, tags, attributes (lowercased, duplicate-dropping, NUL-replaced), DOCTYPE (all identifier forms), comments (all dash/bang states). Parse-error codes with line/column are NOT yet tracked — that is the next major piece toward M2's "Done when".
+- Tokenizer: 6,672/6,824 token cases (97.8%) and 6,042/6,824 error-code cases (88.5%) match html5lib. Every §13.2.5 state family is implemented, and the DOCTYPE, tag-open, markup-declaration, comment, and character-reference parse errors are wired with line/column. The largest remaining error gaps are control-character-in-input-stream and noncharacter-in-input-stream, which belong to §13.2.3.2's input-stream preprocessing (a separate layer the tokenizer probe does not run), plus the CDATA state and a few deep edge cases.
 - Serializer: 0 of ~190 cases pass (listed until M5).
 - Encoding: 67 of 82 cases pass through the sniffer.
 - Tree construction: 0 of 1,792 cases pass (listed until M3).
