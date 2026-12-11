@@ -44,10 +44,20 @@ struct TokenizerCoreTests {
                                            systemIdentifier: nil, correct: true)])
     }
 
-    @Test func bogusComment() {
+    @Test func processingInstruction() {
+        // "<?php echo ?>" has a valid target "php", so it is a processing
+        // instruction token with target "php" and data " echo " (§13.2.5.74).
         var t = Tokenizer("<?php echo ?>")
         let tokens = t.tokenize()
-        #expect(tokens == [.comment("?php echo ?")])
+        #expect(tokens == [.processingInstruction(target: "php", data: " echo ")])
+    }
+
+    @Test func bogusCommentFromInvalidPI() {
+        // "<?\t" has an invalid target (a tab), so it becomes a bogus
+        // comment whose data is "?\t" (§13.2.5.73).
+        var t = Tokenizer("<?\t")
+        let tokens = t.tokenize()
+        #expect(tokens == [.comment("?\t")])
     }
 
     @Test func lessThanFollowedBySpaceIsText() {
