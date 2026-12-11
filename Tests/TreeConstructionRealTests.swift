@@ -9,6 +9,7 @@ struct TreeConstructionRealConformanceTests {
         var unlistedFailures: [String] = []
         var matched = 0
         var total = 0
+        var debugCount = 0
         for url in Self.testFiles {
             let cases = try Harness.parseTreeConstruction(url)
             for (i, c) in cases.enumerated() {
@@ -19,6 +20,12 @@ struct TreeConstructionRealConformanceTests {
                 if actual == c.document {
                     matched += 1
                 } else {
+                    if (url.lastPathComponent == "tests10.dat") && debugCount < 5 {
+                        debugCount += 1
+                        print("DEBUGF case \(i+1): \(c.data.debugDescription.prefix(50))")
+                        print("  exp: \(c.document.replacingOccurrences(of: "\n", with: " / "))")
+                        print("  act: \(actual.replacingOccurrences(of: "\n", with: " / "))")
+                    }
                     let key = "tree-construction/\(url.lastPathComponent): case \(i + 1): tree construction not implemented (M3)"
                     if !expected.contains(key) {
                         unlistedFailures.append(key)

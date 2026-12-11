@@ -427,7 +427,14 @@ extension TreeBuilder {
             let ns: Namespace = name == "svg" ? .svg : .mathML
             let el = Element(namespace: ns, localName: name)
             el.attributes = attrs
-            appendChildToCurrent(.element(el))
+            // Foster parenting (§13.2.6.5): when the current node is a table
+            // section, the foreign element is misnested in a table and is
+            // inserted before the table instead of inside it.
+            if let top = openElements.last, isTableSection(top) {
+                fosterParent(.element(el), before: top)
+            } else {
+                appendChildToCurrent(.element(el))
+            }
             openElements.append(el)
             return
         }
