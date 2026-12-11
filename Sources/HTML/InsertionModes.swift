@@ -976,6 +976,17 @@ extension TreeBuilder {
     /// add it to the list of active formatting elements.
     mutating func insertFormattingElement(_ name: String, _ attrs: [Attribute]) {
         reconstructActiveFormattingElements()
+        // Foreign content (§13.2.6.5): when the current node is in the SVG
+        // or MathML namespace and is not an HTML integration point, the new
+        // element is inserted in the foreign namespace with its attributes
+        // adjusted, even when it is a formatting element.
+        if let currentNS = currentForeignNamespace() {
+            let el = Element(namespace: currentNS, localName: name)
+            el.attributes = adjustForeignAttributes(attrs, namespace: currentNS)
+            appendChildToCurrent(.element(el))
+            if !isVoid(name) { openElements.append(el) }
+            return
+        }
         let el = Element(namespace: .html, localName: name)
         el.attributes = attrs
         appendChildToCurrent(.element(el))
