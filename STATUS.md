@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 805/1,792 cases (44.9%). insertHTMLElement no longer pushes void elements; hr and search close an open p. The adoption agency handles the classic and trailing-content cases. A blanket foster-parenting rule in appendChildToCurrent was tried and reverted (-49) because it fired for the table insertion modes' own content; foster parenting must apply only to misnested content in the in-body mode. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** surgical foster parenting for misnested in-body table content, then the remaining adoption fixtures, then M4.
+- **Last done:** tree builder at 805/1,792 cases (44.9%). The template failures are identified: a `<template>` as the first element should land in head (template.dat cases 2-5), and after `</template>` subsequent content should exit the template (case 6); both need insertion-mode-stack work. A blanket foster-parenting rule was tried and reverted (-49). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** template-in-head and post-template insertion-mode handling, then surgical foster parenting, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
