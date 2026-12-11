@@ -1399,7 +1399,10 @@ extension TreeBuilder {
                     return false
                 }
             } else {
-                if isSpecial(element) { return false }
+                // The default scope's boundaries (§13.2.5.12's "has an
+                // element in scope"): applet, caption, html, table, td, th,
+                // marquee, object, template. p is not a boundary.
+                if isScopeBoundary(element) { return false }
             }
         }
         return false
