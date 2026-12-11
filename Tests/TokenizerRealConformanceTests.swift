@@ -18,12 +18,22 @@ struct TokenizerRealConformanceTests {
             let cases = try Harness.parseTokenizerTest(url)
             for c in cases {
                 total += 1
-                let actual = tokenizeToStrings(c.input, initialState: c.initialStates?.first)
                 let expected = expectedTokens(c)
-                if actual == expected {
+                // A case passes when it matches in every initial state it
+                // lists (the spec's requirement); an empty list means the
+                // data state.
+                let states: [String?] = c.initialStates?.isEmpty == false ? c.initialStates! : [nil]
+                var allMatch = true
+                for st in states {
+                    if tokenizeToStrings(c.input, initialState: st) != expected {
+                        allMatch = false
+                        break
+                    }
+                }
+                if allMatch {
                     matched += 1
                 } else if mismatches.count < 5 {
-                    mismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(60))\n  expected: \(expected)\n  actual:   \(actual)")
+                    mismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(60))\n  expected: \(expected)\n  actual:   \(tokenizeToStrings(c.input, initialState: states.first ?? nil))")
                 }
             }
         }
@@ -86,6 +96,8 @@ struct TokenizerRealConformanceTests {
             t = Tokenizer(normalized, startState: .rawtext, lastStartTag: "xmp")
         case "PLAINTEXT state":
             t = Tokenizer(normalized, startState: .plaintext)
+        case "Script data state":
+            t = Tokenizer(normalized, startState: .scriptData)
         default:
             t = Tokenizer(normalized)
         }

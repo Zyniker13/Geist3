@@ -745,6 +745,333 @@ extension Tokenizer {
         state = .data
     }
 
+    // MARK: - Script data states (§13.2.5.4, §13.2.5.15–§13.2.5.31)
+
+    /// The script data state (§13.2.5.4): text until "</script". Each
+    /// character is emitted as a character token immediately.
+    mutating func stepScriptData(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "<":
+            state = .scriptDataLessThanSign
+        case "\u{00}":
+            emitText("\u{FFFD}")
+        default:
+            emitText(String(c))
+        }
+    }
+
+    /// The script data less-than sign state (§13.2.5.15).
+    mutating func stepScriptDataLikeLessThanSign(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "/":
+            scriptTempBuffer = ""
+            state = .scriptDataEndTagOpen
+        case "!":
+            state = .scriptDataEscapeStart
+            emitText("<")
+            emitText("!")
+        default:
+            emitText("<")
+            state = .scriptData
+            stepScriptData(c)
+        }
+    }
+
+    /// The script data end tag open state (§13.2.5.16).
+    mutating func stepScriptDataLikeEndTagOpen(_ c: Character) {
+        stream.consume()
+        if isASCIILetter(c) {
+            scriptEndTagName = String(c).lowercased()
+            state = .scriptDataEndTagName
+            return
+        }
+        emitText("<")
+        emitText("/")
+        state = .scriptData
+        stepScriptData(c)
+    }
+
+    /// The script data end tag name state (§13.2.5.17). An end tag is
+    /// appropriate when its name is "script".
+    mutating func stepScriptDataLikeEndTagName(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            if scriptEndTagName == "script" {
+                currentEndTagSkipName = scriptEndTagName
+                state = .endTagSkipToClose
+            } else {
+                flushScriptEndTagAsText()
+            }
+        case "/":
+            if scriptEndTagName == "script" {
+                currentEndTagSkipName = scriptEndTagName
+                state = .endTagSkipToClose
+            } else {
+                flushScriptEndTagAsText()
+            }
+        case ">":
+            if scriptEndTagName == "script" {
+                tokens.append(.endTag(name: scriptEndTagName))
+                scriptEndTagName = ""
+                state = .data
+            } else {
+                flushScriptEndTagAsText()
+            }
+        default:
+            if isASCIILetter(c) {
+                scriptEndTagName += c.lowercased()
+            } else {
+                flushScriptEndTagAsText()
+            }
+        }
+    }
+
+    /// Emit the buffered "</name..." as text (the end tag was not
+    /// "script"), then continue in the script data state.
+    mutating func flushScriptEndTagAsText() {
+        emitText("<")
+        emitText("/")
+        emitText(scriptEndTagName)
+        scriptEndTagName = ""
+        state = .scriptData
+    }
+
+    /// The script data escape start state (§13.2.5.18).
+    mutating func stepScriptDataEscapeStart(_ c: Character) {
+        stream.consume()
+        if c == "-" {
+            state = .scriptDataEscapeStartDash
+            emitText("-")
+            return
+        }
+        state = .scriptData
+        stepScriptData(c)
+    }
+
+    /// The script data escape start dash state (§13.2.5.19).
+    mutating func stepScriptDataEscapeStartDash(_ c: Character) {
+        stream.consume()
+        if c == "-" {
+            state = .scriptDataEscapedDashDash
+            emitText("-")
+            return
+        }
+        state = .scriptData
+        stepScriptData(c)
+    }
+
+    /// The script data escaped state (§13.2.5.20).
+    mutating func stepScriptDataEscaped(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "-":
+            state = .scriptDataEscapedDash
+            emitText("-")
+        case "<":
+            state = .scriptDataEscapedLessThanSign
+        case "\u{00}":
+            emitText("\u{FFFD}")
+        default:
+            emitText(String(c))
+        }
+    }
+
+    /// The script data escaped dash and double dash states (§13.2.5.21,
+    /// §13.2.5.22).
+    mutating func stepScriptDataEscapedDash(_ c: Character, doubleDash: Bool) {
+        stream.consume()
+        switch c {
+        case "-":
+            if doubleDash {
+                state = .scriptDataEscaped
+            } else {
+                state = .scriptDataEscapedDashDash
+            }
+            emitText("-")
+        case "<":
+            state = .scriptDataEscapedLessThanSign
+        default:
+            state = .scriptDataEscaped
+            stepScriptDataEscaped(c)
+        }
+    }
+
+    /// The script data escaped less-than sign state (§13.2.5.23).
+    mutating func stepScriptDataEscapedLessThanSign(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "/":
+            scriptTempBuffer = ""
+            state = .scriptDataEscapedEndTagOpen
+        default:
+            if isASCIILetter(c) {
+                scriptTempBuffer = ""
+                emitText("<")
+                state = .scriptDataDoubleEscapeStart
+                stepScriptDataDoubleEscapeStart(c)
+            } else {
+                emitText("<")
+                state = .scriptDataEscaped
+                stepScriptDataEscaped(c)
+            }
+        }
+    }
+
+    /// The script data escaped end tag open state (§13.2.5.24).
+    mutating func stepScriptDataEscapedEndTagOpen(_ c: Character) {
+        stream.consume()
+        if isASCIILetter(c) {
+            scriptEndTagName = String(c).lowercased()
+            state = .scriptDataEscapedEndTagName
+            return
+        }
+        emitText("<")
+        emitText("/")
+        state = .scriptDataEscaped
+        stepScriptDataEscaped(c)
+    }
+
+    /// The script data escaped end tag name state (§13.2.5.25).
+    mutating func stepScriptDataEscapedEndTagName(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            if scriptEndTagName == "script" {
+                currentEndTagSkipName = scriptEndTagName
+                state = .endTagSkipToClose
+            } else {
+                flushScriptEscapedEndTagAsText()
+            }
+        case "/":
+            if scriptEndTagName == "script" {
+                currentEndTagSkipName = scriptEndTagName
+                state = .endTagSkipToClose
+            } else {
+                flushScriptEscapedEndTagAsText()
+            }
+        case ">":
+            if scriptEndTagName == "script" {
+                tokens.append(.endTag(name: scriptEndTagName))
+                scriptEndTagName = ""
+                state = .data
+            } else {
+                flushScriptEscapedEndTagAsText()
+            }
+        default:
+            if isASCIILetter(c) {
+                scriptEndTagName += c.lowercased()
+            } else {
+                flushScriptEscapedEndTagAsText()
+            }
+        }
+    }
+
+    /// Emit the buffered "</name..." as text in the escaped state.
+    mutating func flushScriptEscapedEndTagAsText() {
+        emitText("<")
+        emitText("/")
+        emitText(scriptEndTagName)
+        scriptEndTagName = ""
+        state = .scriptDataEscaped
+    }
+
+    /// The script data double escape start state (§13.2.5.26). The
+    /// temporary buffer collects the tag name; if it is "script", the
+    /// tokenizer switches to the double escaped state.
+    mutating func stepScriptDataDoubleEscapeStart(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ", "/", ">":
+            if scriptTempBuffer == "script" {
+                state = .scriptDataDoubleEscaped
+            } else {
+                state = .scriptDataEscaped
+            }
+            emitText(String(c))
+        default:
+            if isASCIILetter(c) {
+                scriptTempBuffer += c.lowercased()
+            }
+            emitText(String(c))
+        }
+    }
+
+    /// The script data double escaped state (§13.2.5.27).
+    mutating func stepScriptDataDoubleEscaped(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "-":
+            state = .scriptDataDoubleEscapedDash
+            emitText("-")
+        case "<":
+            state = .scriptDataDoubleEscapedLessThanSign
+            emitText("<")
+        case "\u{00}":
+            emitText("\u{FFFD}")
+        default:
+            emitText(String(c))
+        }
+    }
+
+    /// The script data double escaped dash and double dash states
+    /// (§13.2.5.28, §13.2.5.29).
+    mutating func stepScriptDataDoubleEscapedDash(_ c: Character, doubleDash: Bool) {
+        stream.consume()
+        switch c {
+        case "-":
+            if doubleDash {
+                state = .scriptDataDoubleEscaped
+            } else {
+                state = .scriptDataDoubleEscapedDashDash
+            }
+            emitText("-")
+        case "<":
+            state = .scriptDataDoubleEscapedLessThanSign
+            emitText("<")
+        default:
+            state = .scriptDataDoubleEscaped
+            stepScriptDataDoubleEscaped(c)
+        }
+    }
+
+    /// The script data double escaped less-than sign state (§13.2.5.30).
+    mutating func stepScriptDataDoubleEscapedLessThanSign(_ c: Character) {
+        stream.consume()
+        if c == "/" {
+            scriptTempBuffer = ""
+            state = .scriptDataDoubleEscapeEnd
+            return
+        }
+        state = .scriptDataDoubleEscaped
+        stepScriptDataDoubleEscaped(c)
+    }
+
+    /// The script data double escape end state (§13.2.5.31).
+    mutating func stepScriptDataDoubleEscapeEnd(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ", "/", ">":
+            if scriptTempBuffer == "script" {
+                state = .scriptDataEscaped
+            } else {
+                state = .scriptDataDoubleEscaped
+            }
+            emitText(String(c))
+        default:
+            if isASCIILetter(c) {
+                scriptTempBuffer += c.lowercased()
+            }
+            emitText(String(c))
+        }
+    }
+
+    /// The end tag name buffered during the script data end tag name
+    /// states.
+    /// (Moved to the Tokenizer struct; see Tokenizer.swift.)
+
     /// The RCDATA (§13.2.5.2) and RAWTEXT (§13.2.5.3) states: text until
     /// a "</" that names the element currently open. RCDATA also handles
     /// character references; RAWTEXT does not.

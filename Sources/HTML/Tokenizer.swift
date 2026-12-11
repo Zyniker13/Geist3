@@ -84,6 +84,27 @@ enum TokenizerState: Equatable {
     /// The comment end bang state (§13.2.5.52): a "!" inside a comment's
     /// end sequence.
     case commentEndBang
+    /// The script data states (§13.2.5.4, §13.2.5.15–§13.2.5.31): text
+    /// until "</script", with the HTML-comment-like escape and
+    /// double-escape substates. The base `scriptData` state is declared
+    /// above with the other content-model states.
+    case scriptDataLessThanSign
+    case scriptDataEndTagOpen
+    case scriptDataEndTagName
+    case scriptDataEscapeStart
+    case scriptDataEscapeStartDash
+    case scriptDataEscaped
+    case scriptDataEscapedDash
+    case scriptDataEscapedDashDash
+    case scriptDataEscapedLessThanSign
+    case scriptDataEscapedEndTagOpen
+    case scriptDataEscapedEndTagName
+    case scriptDataDoubleEscapeStart
+    case scriptDataDoubleEscaped
+    case scriptDataDoubleEscapedDash
+    case scriptDataDoubleEscapedDashDash
+    case scriptDataDoubleEscapedLessThanSign
+    case scriptDataDoubleEscapeEnd
     /// The RCDATA and RAWTEXT content-model states (§13.2.5.2–§13.2.5.14):
     /// text until a "</" that names the element currently open.
     case rcdataLessThanSign
@@ -122,6 +143,12 @@ struct Tokenizer {
     var rcdataEndTagIsAppropriate = false
     /// The end tag name the skip-to-close state is closing.
     var currentEndTagSkipName: String = ""
+    /// The temporary buffer the script data states use for the end tag
+    /// name and the double-escape "script" check (§13.2.5.15–§13.2.5.31).
+    var scriptTempBuffer: String = ""
+    /// The end tag name buffered during the script data end tag name
+    /// states.
+    var scriptEndTagName: String = ""
 
     init(_ string: String) {
         stream = InputStream(string)
@@ -283,7 +310,39 @@ struct Tokenizer {
             stepRcDataLikeEndTagName(c, rcdata: false)
         case .characterReferenceInData:
             stepCharacterReferenceInData(c)
-        case .scriptData, .plaintext:
+        case .scriptData:
+            stepScriptData(c)
+        case .scriptDataLessThanSign:
+            stepScriptDataLikeLessThanSign(c)
+        case .scriptDataEndTagOpen:
+            stepScriptDataLikeEndTagOpen(c)
+        case .scriptDataEndTagName:
+            stepScriptDataLikeEndTagName(c)
+        case .scriptDataEscapeStart:
+            stepScriptDataEscapeStart(c)
+        case .scriptDataEscapeStartDash:
+            stepScriptDataEscapeStartDash(c)
+        case .scriptDataEscaped:
+            stepScriptDataEscaped(c)
+        case .scriptDataEscapedDash, .scriptDataEscapedDashDash:
+            stepScriptDataEscapedDash(c, doubleDash: state == .scriptDataEscapedDashDash)
+        case .scriptDataEscapedLessThanSign:
+            stepScriptDataEscapedLessThanSign(c)
+        case .scriptDataEscapedEndTagOpen:
+            stepScriptDataEscapedEndTagOpen(c)
+        case .scriptDataEscapedEndTagName:
+            stepScriptDataEscapedEndTagName(c)
+        case .scriptDataDoubleEscapeStart:
+            stepScriptDataDoubleEscapeStart(c)
+        case .scriptDataDoubleEscaped:
+            stepScriptDataDoubleEscaped(c)
+        case .scriptDataDoubleEscapedDash, .scriptDataDoubleEscapedDashDash:
+            stepScriptDataDoubleEscapedDash(c, doubleDash: state == .scriptDataDoubleEscapedDashDash)
+        case .scriptDataDoubleEscapedLessThanSign:
+            stepScriptDataDoubleEscapedLessThanSign(c)
+        case .scriptDataDoubleEscapeEnd:
+            stepScriptDataDoubleEscapeEnd(c)
+        case .plaintext:
             // Not yet implemented: consume as data so the tokenizer makes
             // progress. M2 replaces these with the real states.
             stream.consume()
