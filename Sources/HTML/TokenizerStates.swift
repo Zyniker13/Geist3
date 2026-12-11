@@ -1269,6 +1269,15 @@ extension Tokenizer {
             emitText("-")
         case "<":
             state = .scriptDataEscapedLessThanSign
+        case ">":
+            // The escaped dash dash state closes the comment on ">"; the
+            // single dash state treats it as data.
+            if doubleDash {
+                state = .scriptData
+            } else {
+                state = .scriptDataEscaped
+            }
+            emitText(">")
         default:
             // The character is data in the escaped state; emit it here
             // rather than re-entering a step function (which would consume

@@ -342,6 +342,13 @@ struct Tokenizer {
             // parse error; the spec emits an end-of-file token (no comment
             // or PI token), so record the error and emit nothing.
             recordError("eof-in-processing-instruction")
+        case .scriptDataEscaped, .scriptDataEscapedDash, .scriptDataEscapedDashDash,
+             .scriptDataDoubleEscaped, .scriptDataDoubleEscapedDash,
+             .scriptDataDoubleEscapedDashDash:
+            // An unclosed script HTML comment: eof-in-script-html-comment-like-text
+            // parse error. Only the states that hold comment-like text fire
+            // this; the end-tag states are a different path.
+            recordError("eof-in-script-html-comment-like-text")
         default:
             break
         }
