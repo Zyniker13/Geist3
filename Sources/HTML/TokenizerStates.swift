@@ -680,11 +680,13 @@ extension Tokenizer {
         stream.consume()
         switch c {
         case "\t", "\n", "\u{0C}", "\r", " ":
-            return
+            state = .betweenDoctypePublicAndSystemIdentifiers
         case "\"":
+            recordError("missing-whitespace-between-doctype-public-and-system-identifiers")
             doctypeSystem = ""
             state = .doctypeSystemIdentifierDoubleQuoted
         case "'":
+            recordError("missing-whitespace-between-doctype-public-and-system-identifiers")
             doctypeSystem = ""
             state = .doctypeSystemIdentifierSingleQuoted
         case ">":
@@ -692,6 +694,7 @@ extension Tokenizer {
                         systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
         default:
+            recordError("missing-quote-before-doctype-system-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
@@ -716,6 +719,7 @@ extension Tokenizer {
             doctypeSystem = ""
             state = .doctypeSystemIdentifierSingleQuoted
         default:
+            recordError("missing-quote-before-doctype-system-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
