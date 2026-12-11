@@ -372,6 +372,7 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
+            recordError("missing-whitespace-between-attributes")
             // Missing whitespace between attributes: parse error, but the
             // attribute still starts. The character was already consumed,
             // so start the attribute name with it here.
@@ -403,6 +404,7 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
+            recordError("unexpected-solidus-in-tag")
             // Not a self-closing tag: the character was already consumed,
             // so start a new attribute name with it here.
             state = .beforeAttributeName
