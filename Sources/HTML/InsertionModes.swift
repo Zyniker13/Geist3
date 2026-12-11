@@ -414,7 +414,7 @@ extension TreeBuilder {
         // or MathML namespace and is not an HTML integration point, the new
         // element is inserted in the foreign namespace with its attributes
         // adjusted (§13.2.6.5's "insert a foreign element").
-        if let currentNS = currentForeignNamespace(), !isHTMLIntegrationPoint(name) {
+        if let currentNS = currentForeignNamespace() {
             let el = Element(namespace: currentNS, localName: name)
             el.attributes = adjustForeignAttributes(attrs, namespace: currentNS)
             appendChildToCurrent(.element(el))
@@ -431,33 +431,52 @@ extension TreeBuilder {
         }
     }
 
-    /// The foreign namespace of the current node, if it is in the SVG or
-    /// MathML namespace and is not an HTML integration point (§13.2.6.5's
-    /// "the current node is not an HTML integration point").
+    /// The foreign namespace of the current node, if its children are
+    /// inserted in a foreign namespace (§13.2.6.5's "the adjusted current
+    /// node is not an HTML integration point"). Returns nil when the
+    /// current node is an HTML integration point or not foreign.
     func currentForeignNamespace() -> Namespace? {
         guard case .element(let current) = currentNode else { return nil }
+        // An HTML integration point inserts its children in the HTML
+        // namespace, so there is no foreign namespace for them.
+        if isHTMLIntegrationPoint(current) { return nil }
         switch current.namespace {
         case .svg, .mathML:
-            // An HTML integration point resets to the HTML namespace for
-            // its children, but the element itself stays foreign. The
-            // integration-point check happens per child tag name.
             return current.namespace
         default:
             return nil
         }
     }
 
-    /// Whether a tag name is an HTML integration point inside foreign
-    /// content (§13.2.6.5's "HTML integration points"): within an SVG
-    /// foreignObject, desc, or title; within a MathML annotation-xml or
-    /// mi, mo, mn, ms, or text.
-    func isHTMLIntegrationPoint(_ name: String) -> Bool {
-        // The integration points depend on the parent; for the common case
-        // (a plain SVG or MathML parent), none of these are integration
-        // points unless the parent is foreignObject/desc/title (SVG) or
-        // annotation-xml/mi/mo/mn/ms/text (MathML). This simplified check
-        // covers the non-integration-point path.
-        return false
+    /// Whether an element is an HTML integration point (§13.2.6.5's "HTML
+    /// integration points"): a MathML annotation-xml with an encoding
+    /// attribute of "text/html" or "application/xhtml+xml", a MathML mi,
+    /// mo, mn, ms, or mtext, or an SVG foreignObject, desc, or title.
+    func isHTMLIntegrationPoint(_ element: Element) -> Bool {
+        switch element.namespace {
+        case .mathML:
+            switch element.localName {
+            case "mi", "mo", "mn", "ms", "mtext":
+                return true
+            case "annotation-xml":
+                // An annotation-xml is an integration point when its
+                // encoding attribute is "text/html" or
+                // "application/xhtml+xml".
+                if let encoding = element.attribute("encoding") {
+                    let e = encoding.lowercased()
+                    return e == "text/html" || e == "application/xhtml+xml"
+                }
+                return false
+            default:
+                return false
+            }
+        case .svg:
+            return element.localName == "foreignObject"
+                || element.localName == "desc"
+                || element.localName == "title"
+        default:
+            return false
+        }
     }
 
     /// Adjust a token's attributes for a foreign namespace (§13.2.6.5's
