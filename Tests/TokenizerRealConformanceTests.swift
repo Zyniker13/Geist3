@@ -74,17 +74,20 @@ struct TokenizerRealConformanceTests {
     }
 
     /// Tokenize and render each token the way the test data spells it.
+    /// The input goes through newline normalization first, as the real
+    /// parser's input stream does (§13.2.3.2): CR and CRLF become LF.
     private func tokenizeToStrings(_ input: String, initialState: String? = nil) -> [[String]] {
+        let normalized = normalizeNewlines(input)
         var t: Tokenizer
         switch initialState {
         case "RCDATA state":
-            t = Tokenizer(input, startState: .rcdata, lastStartTag: "xmp")
+            t = Tokenizer(normalized, startState: .rcdata, lastStartTag: "xmp")
         case "RAWTEXT state":
-            t = Tokenizer(input, startState: .rawtext, lastStartTag: "xmp")
+            t = Tokenizer(normalized, startState: .rawtext, lastStartTag: "xmp")
         case "PLAINTEXT state":
-            t = Tokenizer(input, startState: .plaintext)
+            t = Tokenizer(normalized, startState: .plaintext)
         default:
-            t = Tokenizer(input)
+            t = Tokenizer(normalized)
         }
         return t.tokenize().map { token in
             switch token {
@@ -108,6 +111,28 @@ struct TokenizerRealConformanceTests {
                 return ["Comment", s]
             }
         }
+    }
+
+    /// Normalize newlines as the input stream does: CR and CRLF become LF.
+    private func normalizeNewlines(_ s: String) -> String {
+        var out = ""
+        out.reserveCapacity(s.count)
+        var iter = s.makeIterator()
+        var pendingCR = false
+        while let c = iter.next() {
+            if pendingCR {
+                pendingCR = false
+                if c == "\r" { continue }  // CRLF: skip the CR's LF partner
+                out.append("\n")
+            }
+            if c == "\r" {
+                pendingCR = true
+                continue
+            }
+            out.append(c == "\n" ? "\n" : c)
+        }
+        if pendingCR { out.append("\n") }  // trailing CR
+        return out
     }
 
     /// The expected tokens from a test case, rendered the same way.
