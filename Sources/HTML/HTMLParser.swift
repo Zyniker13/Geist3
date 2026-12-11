@@ -14,7 +14,19 @@ public enum HTMLParser {
     /// Parse `bytes` as a full document.
     public static func parse(_ bytes: some Collection<UInt8>,
                              encoding: String.Encoding? = nil) -> Document {
-        Document()
+        let bytes = Array(bytes)
+        // Decode the bytes (§13.2.3): the explicit encoding wins, else the
+        // sniffing algorithm decides.
+        let decoded: String
+        if let encoding = encoding {
+            let name = encoding.encodingStandardName ?? "UTF-8"
+            decoded = ByteStreamDecoder.decode(bytes, encoding: name).string
+        } else {
+            let sniff = EncodingSniffer.sniff(bytes)
+            let name = sniff.encoding ?? "UTF-8"
+            decoded = ByteStreamDecoder.decode(bytes, encoding: name).string
+        }
+        return parse(decoded)
     }
 
     /// Parse `string` as a full document (the string is already decoded).
