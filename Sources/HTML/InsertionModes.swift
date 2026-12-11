@@ -810,32 +810,53 @@ extension TreeBuilder {
     /// Reconstruct the active formatting elements (§13.2.6.4.2's "the
     /// procedure for reconstructing the active formatting elements").
     mutating func reconstructActiveFormattingElements() {
+        // "Reconstruct the active formatting elements" (§13.2.6.4.2): if the
+        // list is empty, or the last entry is a marker or an element already
+        // in the stack of open elements, there is nothing to reconstruct.
         guard !activeFormattingElements.isEmpty else { return }
-        // If the last entry is a marker, nothing to reconstruct.
         if case .marker = activeFormattingElements.last { return }
+        if case .element(let last) = activeFormattingElements.last,
+           openElements.contains(where: { $0 === last }) {
+            return
+        }
+
+        // entry starts at the last element.
         var entryIndex = activeFormattingElements.count - 1
-        // Find the last marker.
-        var lastMarker: Int? = nil
-        for i in stride(from: activeFormattingElements.count - 1, through: 0, by: -1) {
-            if case .marker = activeFormattingElements[i] { lastMarker = i; break }
+
+        // Rewind: move entry one earlier while the earlier entry is neither a
+        // marker nor an element in the stack of open elements. When we stop,
+        // the reconstruction starts at the entry after the one we stopped on.
+        while entryIndex > 0 {
+            let prev = activeFormattingElements[entryIndex - 1]
+            switch prev {
+            case .marker:
+                entryIndex -= 1
+                entryIndex += 1 // reconstruction starts after the marker
+            case .element(let e):
+                if openElements.contains(where: { $0 === e }) {
+                    entryIndex -= 1
+                    entryIndex += 1 // reconstruction starts after this element
+                } else {
+                    entryIndex -= 1 // rewind further
+                    continue
+                }
+            }
+            break
         }
-        let start = lastMarker.map { $0 + 1 } ?? 0
-        guard entryIndex >= start else { return }
-        // Walk backwards to find the earliest entry to reconstruct from.
-        var node = activeFormattingElements[entryIndex]
-        while true {
-            guard entryIndex > start else { break }
-            entryIndex -= 1
-            guard case .element(let prev) = activeFormattingElements[entryIndex] else { break }
-            // The previous element must be in the stack and have a clone
-            // opportunity; for simplicity, reconstruct when the previous
-            // element is still open.
-            node = .element(prev)
-            _ = prev
+
+        // Advance/Create: insert a clone of each entry from entryIndex to the
+        // end, replacing each list entry with its clone.
+        while entryIndex < activeFormattingElements.count {
+            guard case .element(let entry) = activeFormattingElements[entryIndex] else {
+                entryIndex += 1
+                continue
+            }
+            let clone = cloneElement(entry)
+            appendChildToCurrent(.element(clone))
+            openElements.append(clone)
+            activeFormattingElements[entryIndex] = .element(clone)
+            entryIndex += 1
         }
-        // For each entry from the reconstruction start, insert a clone.
-        // (Full reconstruction clones each entry; this is the simplified
-        // path that inserts the elements that are still open.)
     }
 
     /// Trim the list of active formatting elements to the last marker plus
