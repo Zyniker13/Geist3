@@ -273,6 +273,7 @@ struct Tokenizer {
             recordError("eof-in-comment")
             emitComment(currentComment)
         case .doctype, .beforeDoctypeName, .doctypeName, .afterDoctypeName,
+             .afterDoctypePublicKeyword, .afterDoctypeSystemKeyword,
              .beforeDoctypePublicIdentifier, .doctypePublicIdentifierDoubleQuoted,
              .doctypePublicIdentifierSingleQuoted, .afterDoctypePublicIdentifier,
              .betweenDoctypePublicAndSystemIdentifiers, .beforeDoctypeSystemIdentifier,
