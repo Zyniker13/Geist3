@@ -80,6 +80,19 @@ extension TreeBuilder {
             }
             insertionMode = previousModeBeforeText
             finish()
+        case .inTemplate:
+            // The template is still open at EOF: pop it and return to the
+            // mode on the stack of template insertion modes (§13.2.6.4.11),
+            // then continue finishing.
+            if let top = openElements.last, top.localName == "template" {
+                openElements.removeLast()
+            }
+            if !templateInsertionModes.isEmpty {
+                insertionMode = templateInsertionModes.removeLast()
+            } else {
+                insertionMode = .inBody
+            }
+            finish()
         default:
             break
         }
@@ -171,6 +184,18 @@ extension TreeBuilder {
                 previousModeBeforeText = .inHead
                 insertionMode = .text
             }
+        case .startTag(let n, let attrs, _) where n == "template":
+            // "A start tag whose tag name is template" in the in-head mode
+            // (§13.2.6.4.4): insert the template at the current node (head),
+            // push "in template" onto the stack of template insertion modes,
+            // and switch to the in-template mode.
+            let el = Element(namespace: .html, localName: "template")
+            el.attributes = attrs
+            el.content = DocumentFragment()
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            templateInsertionModes.append(.inHead)
+            insertionMode = .inTemplate
         default:
             // Pop head and reconsume in after-head.
             openElements.removeLast()
@@ -322,6 +347,7 @@ extension TreeBuilder {
             el.content = DocumentFragment()
             appendChildToCurrent(.element(el))
             openElements.append(el)
+            templateInsertionModes.append(.inBody)
             insertionMode = .inTemplate
             return
         }
@@ -1180,12 +1206,15 @@ extension TreeBuilder {
             insertIntoTemplateContent(.comment(Comment(data)))
         case .startTag(let name, let attrs, _):
             if name == "template" {
-                // A nested template: insert it with its own content.
+                // A nested template: insert it with its own content, and
+                // push "in template" onto the stack of template insertion
+                // modes (§13.2.6.4.11).
                 let el = Element(namespace: .html, localName: "template")
                 el.attributes = attrs
                 el.content = DocumentFragment()
                 insertIntoTemplateContent(.element(el))
                 openElements.append(el)
+                templateInsertionModes.append(.inTemplate)
                 insertionMode = .inTemplate
                 return
             }
@@ -1194,11 +1223,17 @@ extension TreeBuilder {
             insertIntoTemplateContent(.element(el))
             if !isVoid(name) { openElements.append(el) }
         case .endTag(let name) where name == "template":
-            // Pop the template and return to the previous mode.
+            // Pop the template and return to the mode on the stack of
+            // template insertion modes (§13.2.6.4.11's "pop the current
+            // template insertion mode off the stack").
             if let top = openElements.last, top.localName == "template" {
                 openElements.removeLast()
             }
-            insertionMode = .inBody
+            if !templateInsertionModes.isEmpty {
+                insertionMode = templateInsertionModes.removeLast()
+            } else {
+                insertionMode = .inBody
+            }
         default:
             break
         }

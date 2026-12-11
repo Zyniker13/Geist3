@@ -20,6 +20,9 @@ struct TreeBuilder {
     /// The list of active formatting elements (§13.2.6.3): the formatting
     /// elements whose end tags may be implied, with markers.
     var activeFormattingElements: [ActiveFormattingEntry] = []
+    /// The stack of template insertion modes (§13.2.6.4.11): the insertion
+    /// mode to return to when each open template's end tag is seen.
+    var templateInsertionModes: [InsertionMode] = []
     /// The parser pause and other flags are not needed here.
 
     init() {
