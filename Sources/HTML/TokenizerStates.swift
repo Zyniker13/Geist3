@@ -1414,8 +1414,13 @@ extension Tokenizer {
         default:
             if isASCIILetter(c) {
                 scriptTempBuffer += c.lowercased()
+                emitText(String(c))
+            } else {
+                // "Anything else" (§13.2.5.26): reconsume in the script data
+                // escaped state without emitting or appending.
+                state = .scriptDataEscaped
+                stream.reconsume()
             }
-            emitText(String(c))
         }
     }
 
