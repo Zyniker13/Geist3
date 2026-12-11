@@ -412,7 +412,11 @@ extension TreeBuilder {
         let el = Element(namespace: .html, localName: name)
         el.attributes = attrs
         appendChildToCurrent(.element(el))
-        openElements.append(el)
+        // Void elements (§13.2.6.2's "void elements") are inserted but
+        // never pushed onto the stack of open elements.
+        if !isVoid(name) {
+            openElements.append(el)
+        }
     }
 
     // MARK: - Helpers
