@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 792/1,792 cases (44.2%). A button start tag now pops an open button in scope (§13.2.6.4.5). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules (close-a-p, headings, button), the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the adoption agency's tree restructuring for the `<a><p></a></p>` and button-scope cases, then M4.
+- **Last done:** tree builder at 792/1,792 cases (44.2%). A button start tag now pops an open button in scope (§13.2.6.4.5). The adoption agency runs but its node-moving for the classic `<a><p></a></p>` case is not yet right: the expected is body > a (empty) + p > a-clone (siblings), but the algorithm's step 12 "append lastNode to node, set lastNode to node" sets lastNode to the formattingElement, so step 13 inserts the wrong node into commonAncestor. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules (close-a-p, headings, button), foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** fix the adoption agency's lastNode handling so the classic case produces body > a + p > a-clone, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
