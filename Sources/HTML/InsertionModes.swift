@@ -246,6 +246,22 @@ extension TreeBuilder {
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
     mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute]) {
+        // "A start tag whose tag name is one of h1-h6" (§13.2.6.4.5): if
+        // the stack has a p element in button scope, close a p element; if
+        // the current node is a heading, pop it (a parse error); then
+        // insert the heading.
+        if isHeading(name) {
+            if hasPInButtonScope() {
+                generateImpliedEndTags()
+                _ = popUntilP()
+            }
+            if case .element(let current) = currentNode, isHeading(current.localName) {
+                recordTreeError("unexpected-heading-in-heading")
+                openElements.removeLast()
+            }
+            insertHTMLElement(name, attrs)
+            return
+        }
         // "A start tag whose tag name is ... closes a p element" — the
         // close-a-p-element rule. The set is the block-level elements plus
         // p, li, dd, dt, and the headings (§13.2.6.4.5).
@@ -878,6 +894,13 @@ extension TreeBuilder {
         let clone = Element(namespace: element.namespace, localName: element.localName)
         clone.attributes = element.attributes
         return clone
+    }
+
+    /// Whether a tag name is a heading element (§13.2.6.4.5's "a start tag
+    /// whose tag name is one of h1-h6").
+    func isHeading(_ name: String) -> Bool {
+        name == "h1" || name == "h2" || name == "h3" || name == "h4"
+            || name == "h5" || name == "h6"
     }
 
     /// Whether an element is a void element (§13.2.6.2's "void elements").
