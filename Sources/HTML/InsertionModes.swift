@@ -429,6 +429,24 @@ extension TreeBuilder {
         // "A start tag whose tag name is ... closes a p element" — the
         // close-a-p-element rule. The set is the block-level elements plus
         // p, li, dd, dt, and the headings (§13.2.6.4.5).
+        // "A start tag whose tag name is body" in the in-body mode
+        // (§13.2.6.4.5): a parse error; if the stack has a body element (the
+        // second element) and no template element, merge the token's
+        // attributes into the body element (an attribute is added only if the
+        // body does not already have one with that name); otherwise ignore.
+        if name == "body" {
+            recordTreeError("unexpected-start-tag-after-implied-root")
+            if openElements.count >= 2, openElements[1].localName == "body",
+               !openElements.contains(where: { $0.localName == "template" }) {
+                let bodyElement = openElements[1]
+                for attr in attrs {
+                    if !bodyElement.attributes.contains(where: { $0.name == attr.name }) {
+                        bodyElement.attributes.append(attr)
+                    }
+                }
+            }
+            return
+        }
         if closesAP(name) {
             if currentNodeIsP() {
                 generateImpliedEndTags()
