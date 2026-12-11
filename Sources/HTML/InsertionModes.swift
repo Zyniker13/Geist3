@@ -49,7 +49,14 @@ extension TreeBuilder {
     mutating func processAfterBody(_ token: Token) {
         switch token {
         case .comment(let data):
-            insertElementComment(data)
+            // "A comment token" in the after-body mode (§13.2.6.4.17): insert
+            // the comment at the html element (the first element in the
+            // stack of open elements), not the current node.
+            if let html = openElements.first {
+                html.children.append(.comment(Comment(data)))
+            } else {
+                document.children.append(.comment(Comment(data)))
+            }
         case .endTag(let name) where name == "html":
             insertionMode = .afterAfterBody
         default:
