@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 978/1,792 cases (54.6%); domjs-unsafe is 31/49. The string parse path now normalizes CR and CRLF to LF (§13.2.3.2). The script data escaped dash states replace NUL with U+FFFD. Template content elements follow a content element stack. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining domjs/template cases and the deep adoption agency cases, then M4.
+- **Last done:** tree builder at 980/1,792 cases (54.7%); domjs-unsafe is 33/49. The script data double escaped dash states now replace NUL with U+FFFD (§13.2.5.28), completing the script data NUL handling across the base, escaped, and double escaped dash states. Template content elements follow a content element stack. The string parse path normalizes CR and CRLF to LF. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the script data end-tag-with-slash cases (domjs-unsafe 22-24: `</scrip/>`, `</scrip >`, `<!--</scrip></script>`), the remaining domjs/template cases, and the deep adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
