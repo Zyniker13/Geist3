@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 817/1,792 cases (45.7%); template.dat is 45/111. The stack of template insertion modes (§13.2.6.4.11) is in place — templates push their entry mode and the end tag and EOF pop the stack — and a `<template>` in head now lands in head (§13.2.6.4.4). CDATA inside SVG/MathML is text. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the post-template insertion-mode handling and the remaining template fixtures, then surgical foster parenting, then M4.
+- **Last done:** tree builder at 825/1,792 cases (46.0%); template.dat is 53/111. `</template>` now pops the stack of open elements back to the template element, fixing the body placement after a head-template. The stack of template insertion modes and template-in-head are in place. CDATA inside SVG/MathML is text. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the remaining template fixtures (post-template content, table-template foster parenting), then surgical foster parenting, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
