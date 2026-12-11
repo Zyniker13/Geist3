@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 990/1,792 cases (55.2%); domjs-unsafe is 38/49. The script data escaped end tag name state now emits the character that ends a non-script end tag as text (§13.2.5.24), matching the base state. The script data end tag name state does the same. The script data double escaped dash states replace NUL with U+FFFD. Template content elements follow a content element stack. The string parse path normalizes CR and CRLF to LF. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the table colgroup/col foster-parenting cases (domjs-unsafe 36-37), the remaining domjs/template cases, and the deep adoption agency cases, then M4.
+- **Last done:** tree builder at 991/1,792 cases (55.3%); domjs-unsafe is 38/49. The in-column-group insertion mode (§13.2.6.4.15) is implemented: it foster parents text, inserts col elements, and switches back to in-table on a colgroup end tag or anything else; the in-table mode now switches to in-column-group on a colgroup start tag. The script data escaped and base end tag name states emit the character that ends a non-script end tag as text. The script data double escaped dash states replace NUL with U+FFFD. Template content elements follow a content element stack. The string parse path normalizes CR and CRLF to LF. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the remaining domjs/template cases (the colgroup text foster-parenting, deep adoption agency), then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
