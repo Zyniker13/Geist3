@@ -372,7 +372,9 @@ extension Tokenizer {
                         correct: false)
             state = .data
         default:
-            doctypeCorrect = false
+            // Missing whitespace before the name is a parse error but does
+            // not affect the token's correctness (the test's `correct`
+            // flag tracks EOF and malformed identifiers).
             // The character was already consumed: start the name with it.
             state = .doctypeName
             var n = ""
