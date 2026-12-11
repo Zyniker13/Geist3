@@ -491,8 +491,6 @@ extension Tokenizer {
         switch c {
         case "\"":
             state = .afterDoctypePublicIdentifier
-        case "\t", "\n", "\u{0C}", "\r", " ":
-            doctypePublic = (doctypePublic ?? "") + " "
         default:
             var p = doctypePublic ?? ""
             appendReplacingNUL(c, to: &p)
@@ -505,8 +503,6 @@ extension Tokenizer {
         switch c {
         case "'":
             state = .afterDoctypePublicIdentifier
-        case "\t", "\n", "\u{0C}", "\r", " ":
-            doctypePublic = (doctypePublic ?? "") + " "
         default:
             var p = doctypePublic ?? ""
             appendReplacingNUL(c, to: &p)
@@ -593,8 +589,6 @@ extension Tokenizer {
         switch c {
         case "\"":
             state = .afterDoctypeSystemIdentifier
-        case "\t", "\n", "\u{0C}", "\r", " ":
-            doctypeSystem = (doctypeSystem ?? "") + " "
         default:
             var s = doctypeSystem ?? ""
             appendReplacingNUL(c, to: &s)
@@ -607,8 +601,6 @@ extension Tokenizer {
         switch c {
         case "'":
             state = .afterDoctypeSystemIdentifier
-        case "\t", "\n", "\u{0C}", "\r", " ":
-            doctypeSystem = (doctypeSystem ?? "") + " "
         default:
             var s = doctypeSystem ?? ""
             appendReplacingNUL(c, to: &s)
@@ -973,6 +965,8 @@ extension Tokenizer {
             if c == ">" {
                 emitComment(currentComment)
                 state = .data
+            } else if c == "!" {
+                state = .commentEndBang
             } else if c == "-" {
                 // Append a dash and reconsume in comment state: the dash
                 // is data, and another dash may follow.
@@ -984,6 +978,24 @@ extension Tokenizer {
                 var cc = currentComment
                 cc.append("-")
                 cc.append("-")
+                appendReplacingNUL(c, to: &cc)
+                currentComment = cc
+                state = .comment
+            }
+        case .commentEndBang:
+            // §13.2.5.52 comment end bang state.
+            if c == "-" {
+                var cc = currentComment
+                cc.append("--!")
+                currentComment = cc
+                state = .commentEndDash
+            } else if c == ">" {
+                // Incorrectly closed comment: emit it.
+                emitComment(currentComment)
+                state = .data
+            } else {
+                var cc = currentComment
+                cc.append("--!")
                 appendReplacingNUL(c, to: &cc)
                 currentComment = cc
                 state = .comment

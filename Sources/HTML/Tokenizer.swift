@@ -81,6 +81,9 @@ enum TokenizerState: Equatable {
     /// (§13.2.5.7's end-tag path; the spec's "after attribute name" state
     /// reached without attributes).
     case endTagSkipToClose
+    /// The comment end bang state (§13.2.5.52): a "!" inside a comment's
+    /// end sequence.
+    case commentEndBang
     /// The RCDATA and RAWTEXT content-model states (§13.2.5.2–§13.2.5.14):
     /// text until a "</" that names the element currently open.
     case rcdataLessThanSign
@@ -167,7 +170,7 @@ struct Tokenizer {
             currentText.append("<")
             flushText()
         case .bogusComment, .comment, .commentStart, .commentStartDash,
-             .commentEnd, .commentEndDash:
+             .commentEnd, .commentEndDash, .commentEndBang:
             // An unclosed comment: emit what was collected.
             emitComment(currentComment)
         case .doctype, .beforeDoctypeName, .doctypeName, .afterDoctypeName,
@@ -255,7 +258,7 @@ struct Tokenizer {
             stepDoctypeSystemIdentifierSingleQuoted(c)
         case .afterDoctypeSystemIdentifier:
             stepAfterDoctypeSystemIdentifier(c)
-        case .commentStart, .commentStartDash, .comment, .commentEnd, .commentEndDash:
+        case .commentStart, .commentStartDash, .comment, .commentEnd, .commentEndDash, .commentEndBang:
             stepComment(c)
         case .endTagSkipToClose:
             // Everything until ">" is ignored (§13.2.5.7's end-tag path).
