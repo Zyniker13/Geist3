@@ -254,7 +254,7 @@ extension TreeBuilder {
     mutating func processInBody(_ token: Token) {
         switch token {
         case .character(let text):
-            insertText(text)
+            insertTextInBody(text)
         case .comment(let data):
             insertElementComment(data)
         case .startTag(let name, let attrs, _):
@@ -265,6 +265,75 @@ extension TreeBuilder {
             recordTreeError("no-doctype")
         default:
             break
+        }
+    }
+
+    /// Insert a character token in the in-body mode (§13.2.6.4.5), applying
+    /// foster parenting when the current node is a table section and the
+    /// content is misnested (§13.2.6.5's "the appropriate place for
+    /// inserting a node").
+    mutating func insertTextInBody(_ text: String) {
+        if let top = openElements.last, isTableSection(top) {
+            fosterParent(.text(Text(text)), before: top)
+            return
+        }
+        insertText(text)
+    }
+
+    /// Whether an element is a table section that triggers foster parenting
+    /// (§13.2.6.5's "targetParent is a table, tbody, tfoot, thead, or tr").
+    func isTableSection(_ element: Element) -> Bool {
+        element.localName == "table" || element.localName == "tbody"
+            || element.localName == "tfoot" || element.localName == "thead"
+            || element.localName == "tr"
+    }
+
+    /// Foster-parent a node before the given table (§13.2.6.5's foster
+    /// parenting): find the last table or template in the stack, and insert
+    /// the node before it (or into its parent if the table has one).
+    mutating func fosterParent(_ node: Node, before table: Element) {
+        var lastTemplateOrTable: Element? = nil
+        for element in openElements.reversed() {
+            if element.localName == "table" || element.localName == "template" {
+                lastTemplateOrTable = element
+                break
+            }
+        }
+        guard let target = lastTemplateOrTable else {
+            if let html = openElements.first, let parent = html.parent {
+                insertNodeBefore(node, in: parent, before: html)
+            } else {
+                document.children.append(node)
+            }
+            return
+        }
+        if target.localName == "template" {
+            target.children.append(node)
+            if case .element(let e) = node { e.parent = .element(target) }
+            return
+        }
+        if let parent = target.parent {
+            insertNodeBefore(node, in: parent, before: target)
+        } else {
+            document.children.append(node)
+            if case .element(let e) = node { e.parent = .document(document) }
+        }
+    }
+
+    /// Insert a node into a parent before a reference node (§13.2.6.5's
+    /// "insert a node").
+    mutating func insertNodeBefore(_ node: Node, in parent: Node, before reference: Element) {
+        if case .element(let parentElement) = parent {
+            if let idx = parentElement.children.firstIndex(where: {
+                if case .element(let e) = $0 { return e === reference } else { return false }
+            }) {
+                parentElement.children.insert(node, at: idx)
+            } else {
+                parentElement.children.append(node)
+            }
+            if case .element(let e) = node { e.parent = parent }
+        } else {
+            document.children.append(node)
         }
     }
 
