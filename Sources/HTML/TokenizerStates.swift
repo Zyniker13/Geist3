@@ -399,8 +399,13 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
+            // Not a self-closing tag: the character was already consumed,
+            // so start a new attribute name with it here.
             state = .beforeAttributeName
-            stepBeforeAttributeName(c)
+            var name = ""
+            appendReplacingNUL(c, to: &name)
+            currentAttribute = Attribute(name: name.lowercased(), value: "")
+            state = .attributeName
         }
     }
 

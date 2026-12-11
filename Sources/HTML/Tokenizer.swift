@@ -212,6 +212,16 @@ struct Tokenizer {
             currentText.append("<")
             currentText.append("/")
             flushText()
+        case .tagName, .beforeAttributeName, .attributeName,
+             .beforeAttributeValue, .attributeValueDoubleQuoted,
+             .attributeValueSingleQuoted, .attributeValueUnquoted,
+             .afterAttributeValueQuoted, .selfClosingStartTag:
+            // An unclosed tag: emit what was collected so far.
+            if let attr = currentAttribute {
+                appendAttributeDroppingDuplicates(attr)
+                currentAttribute = nil
+            }
+            emitTag()
         case .bogusComment, .comment, .commentStart, .commentStartDash,
              .commentEnd, .commentEndDash, .commentEndBang:
             // An unclosed comment: emit what was collected.
