@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 805/1,792 cases (44.9%). The template failures are identified: a `<template>` as the first element should land in head (template.dat cases 2-5), and after `</template>` subsequent content should exit the template (case 6); both need insertion-mode-stack work. A blanket foster-parenting rule was tried and reverted (-49). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** template-in-head and post-template insertion-mode handling, then surgical foster parenting, then M4.
+- **Last done:** tree builder at 805/1,792 cases (44.9%), stable. The template-in-head rule (§13.2.6.4.4) was implemented but the accompanying finish()/mode-return changes caused a SIGBUS (nested-template infinite loop in finish() when previousModeBeforeText is .inTemplate); reverted. The template insertion modes need a proper stack of template insertion modes (§13.2.6.4.11) before template-in-head and post-template handling can land safely. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** a stack of template insertion modes (§13.2.6.4.11), then template-in-head, then surgical foster parenting, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
