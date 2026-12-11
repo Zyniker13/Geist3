@@ -143,13 +143,12 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
-            // Attribute names are lowercased (the spec's attribute name
-            // state lowercases ASCII upper alpha) and a NUL becomes
-            // U+FFFD.
-            var name = ""
-            appendReplacingNUL(c, to: &name)
-            currentAttribute = Attribute(name: name.lowercased(), value: "")
+            // Start a new attribute with an empty name and value, then
+            // reconsume the character in the attribute name state (the
+            // spec's "anything else").
+            currentAttribute = Attribute(name: "", value: "")
             state = .attributeName
+            stream.reconsume()
         }
     }
 
@@ -158,8 +157,11 @@ extension Tokenizer {
     mutating func stepAttributeName(_ c: Character) {
         stream.consume()
         switch c {
-        case "\t", "\n", "\u{0C}", "\r", " ", "/", ">":
-            // End of the name: a value may follow.
+        case "\t", "\n", "\u{0C}", "\r", " ", "/":
+            // End of the name. The spec reconsumes in the after attribute
+            // name state, which treats whitespace as a separator, "/" as
+            // the self-closing marker, and a letter as the start of the
+            // next attribute; beforeAttributeName handles all of those.
             if c == ">" {
                 if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
                 currentAttribute = nil
@@ -167,11 +169,22 @@ extension Tokenizer {
                 state = .data
                 return
             }
-            state = .beforeAttributeValue
             if c == "/" {
-                // "/" inside a tag: self-closing start tag follows.
                 state = .selfClosingStartTag
+                return
             }
+            // Whitespace: the attribute ends here with no value; the next
+            // attribute starts after the whitespace. The whitespace is
+            // consumed; beforeAttributeName skips any further whitespace.
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
+            currentAttribute = nil
+            state = .beforeAttributeName
+            return
+        case ">":
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
+            currentAttribute = nil
+            emitTag()
+            state = .data
         case "=":
             state = .beforeAttributeValue
         case "\"", "'", "<":
