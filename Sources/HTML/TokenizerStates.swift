@@ -86,8 +86,10 @@ extension Tokenizer {
             state = .data
         default:
             // Bogus comment: the character that triggered it starts the
-            // data (it was already consumed).
-            currentComment = String(c)
+            // data (it was already consumed, so seed with NUL replacement).
+            var cc = ""
+            appendReplacingNUL(c, to: &cc)
+            currentComment = cc
             state = .bogusComment
         }
     }

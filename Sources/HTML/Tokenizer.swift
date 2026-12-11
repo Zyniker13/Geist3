@@ -196,6 +196,11 @@ struct Tokenizer {
             // A lone "<": emit it as text.
             currentText.append("<")
             flushText()
+        case .endTagOpen:
+            // A lone "</": emit it as text.
+            currentText.append("<")
+            currentText.append("/")
+            flushText()
         case .bogusComment, .comment, .commentStart, .commentStartDash,
              .commentEnd, .commentEndDash, .commentEndBang:
             // An unclosed comment: emit what was collected.

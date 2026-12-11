@@ -110,12 +110,10 @@ struct TokenizerRealConformanceTests {
                         correct ? "True" : "False"]
             case .startTag(let name, let attrs, _):
                 var out = ["StartTag", name]
-                if !attrs.isEmpty {
-                    // The test data renders attributes as a dict literal:
-                    // {"name": "value", ...}.
-                    let parts = attrs.map { "\"\($0.name)\": \"\($0.value)\"" }
-                    out.append("{" + parts.joined(separator: ", ") + "}")
-                }
+                // The test data always includes the attributes dict, even
+                // when empty ({}).
+                let parts = attrs.map { "\"\($0.name)\": \"\($0.value)\"" }
+                out.append("{" + parts.joined(separator: ", ") + "}")
                 return out
             case .endTag(let name):
                 return ["EndTag", name]
