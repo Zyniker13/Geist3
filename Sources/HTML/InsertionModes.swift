@@ -513,14 +513,13 @@ extension TreeBuilder {
             // (but do not return).
             // 6. furthestBlock: the topmost node lower in the stack than
             // formattingElement that is a special element.
-            let furthestBlock = furthestBlockElement(below: feIndex)
-            // 7. If there is no furthestBlock, pop until formattingElement
-            // is popped, remove it from the list, return.
-            guard let furthestBlock = furthestBlock else {
+            guard let furthestBlock = furthestBlockElement(below: feIndex) else {
+                // 7. No furthestBlock: pop until formattingElement is
+                // popped, remove it from the list, return.
                 while let top = openElements.last, top !== formattingElement {
                     openElements.removeLast()
                 }
-                if let top = openElements.last, top === formattingElement {
+                if openElements.last === formattingElement {
                     openElements.removeLast()
                 }
                 removeFromActiveFormatting(formattingElement)
@@ -531,7 +530,7 @@ extension TreeBuilder {
             guard feIndex > 0 else { return }
             let commonAncestor = openElements[feIndex - 1]
             // 9. bookmark: note formattingElement's position in the list.
-            let bookmark = activeFormattingElements.firstIndex(where: {
+            var bookmark = activeFormattingElements.firstIndex(where: {
                 if case .element(let e) = $0 { return e === formattingElement } else { return false }
             })
             // 10. node and lastNode = furthestBlock.
@@ -564,7 +563,8 @@ extension TreeBuilder {
                     }
                     continue
                 }
-                // Create a clone of node, replace it in the list and stack.
+                // Create a clone of node, replace it in the list and stack,
+                // and move node's children into the clone.
                 let clone = cloneElement(node)
                 if let idx = activeFormattingElements.firstIndex(where: {
                     if case .element(let e) = $0 { return e === node } else { return false }
@@ -573,27 +573,73 @@ extension TreeBuilder {
                 }
                 if let ni = openElements.firstIndex(where: { $0 === node }) {
                     openElements[ni] = clone
-                }
-                // Insert the clone where node was (its children move into it).
-                if let ni = openElements.firstIndex(where: { $0 === node }) {
-                    _ = ni
+                    // Move node's children into the clone.
+                    clone.children = node.children
+                    for child in clone.children {
+                        if case .element(let e) = child { e.parent = .element(clone) }
+                    }
+                    node.children = []
                 }
                 node = clone
                 if !bookmarkMoved, let bm = bookmark {
-                    // Move the bookmark to after the new node.
-                    _ = bm
+                    // Move the bookmark to immediately after the new node.
+                    bookmark = bm + 1
                     bookmarkMoved = true
                 }
             }
-            // 12. Insert the cloned elements into furthestBlock's parent.
-            // (The full algorithm inserts the nodes from the bookmark to
-            // lastNode into commonAncestor/furthestBlock; this is the
-            // simplified path.)
-            _ = lastNode
-            _ = commonAncestor
-            // 13. Insert formattingElement after lastNode, move the bookmark.
-            // (Simplified: leave formattingElement where it is.)
-            _ = bookmark
+            // 12. The "Keep" case: append lastNode to node, set lastNode to
+            // node. (The sanitizer and pendingRedirects cases do not apply
+            // to a non-sanitizing parser.)
+            if let ln = lastNode {
+                node.children.append(.element(ln))
+                ln.parent = .element(node)
+                lastNode = node
+            }
+            // 13. Insert lastNode into commonAncestor (the appropriate
+            // place for inserting a node given commonAncestor).
+            if let ln = lastNode {
+                commonAncestor.children.append(.element(ln))
+                ln.parent = .element(commonAncestor)
+            }
+            // 14. Create newElement (a clone of formattingElement) with
+            // furthestBlock as the intended parent.
+            let newElement = cloneElement(formattingElement)
+            // 15. Remove formattingElement from the list and insert
+            // newElement at the bookmark position.
+            removeFromActiveFormatting(formattingElement)
+            if let bm = bookmark, bm <= activeFormattingElements.count {
+                activeFormattingElements.insert(.element(newElement), at: bm)
+            } else {
+                activeFormattingElements.append(.element(newElement))
+            }
+            // 16. Pop the stack from formattingElement down, appending the
+            // nodes from the bookmark to lastNode to newElement, then push
+            // newElement.
+            // First, gather the nodes between the bookmark and the end of
+            // the list (these are the reconstructed formatting elements).
+            var nodesToMove: [Element] = []
+            if let bm = bookmark {
+                for i in bm..<activeFormattingElements.count {
+                    if case .element(let e) = activeFormattingElements[i] {
+                        nodesToMove.append(e)
+                    }
+                }
+            }
+            // Pop the stack down to (but not including) formattingElement.
+            while openElements.last !== formattingElement, let top = openElements.last {
+                openElements.removeLast()
+            }
+            // Append the moved nodes to newElement.
+            for e in nodesToMove {
+                newElement.children.append(.element(e))
+                e.parent = .element(newElement)
+            }
+            // Remove formattingElement from the stack and insert newElement.
+            if let fi = openElements.lastIndex(where: { $0 === formattingElement }) {
+                openElements.remove(at: fi)
+            }
+            openElements.append(newElement)
+            return
         }
     }
 
