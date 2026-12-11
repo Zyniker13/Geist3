@@ -63,18 +63,19 @@ struct TreeConstructionRealConformanceTests {
         case .documentType(let dt):
             lines.append("\(indent)<!DOCTYPE \(dt.name)>")
         case .element(let el):
-            // A non-HTML-namespace element renders with its namespace:
-            // "<svg svg>", "<math math>".
-            let nsSuffix: String
+            // A non-HTML-namespace element renders as "<namespace>
+            // <localName>", e.g. "<svg svg>", "<svg g>", "<math mn>"
+            // (§13.2.6.5's foreign content; the html5lib tree format).
+            let nsPrefix: String
             switch el.namespace {
-            case .html: nsSuffix = ""
-            case .svg: nsSuffix = " svg"
-            case .mathML: nsSuffix = " math"
-            case .xlink: nsSuffix = " xlink"
-            case .xml: nsSuffix = " xml"
-            case .other(let s): nsSuffix = " " + s
+            case .html: nsPrefix = ""
+            case .svg: nsPrefix = "svg "
+            case .mathML: nsPrefix = "math "
+            case .xlink: nsPrefix = "xlink "
+            case .xml: nsPrefix = "xml "
+            case .other(let s): nsPrefix = s + " "
             }
-            lines.append("\(indent)<\(el.localName)\(nsSuffix)>")
+            lines.append("\(indent)<\(nsPrefix)\(el.localName)>")
             // Each attribute renders on its own line, indented one level
             // deeper than the element.
             for a in el.attributes {
