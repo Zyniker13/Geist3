@@ -19,7 +19,14 @@ public enum HTMLParser {
 
     /// Parse `string` as a full document (the string is already decoded).
     public static func parse(_ string: String) -> Document {
-        Document()
+        // Tokenize, then build the tree (§13.2.6).
+        var tokenizer = Tokenizer(string)
+        let tokens = tokenizer.tokenize()
+        var builder = TreeBuilder()
+        for token in tokens {
+            builder.process(token)
+        }
+        return builder.document
     }
 
     /// Parse `bytes` as an HTML fragment in the context of `context`

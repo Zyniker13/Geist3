@@ -1,0 +1,67 @@
+import Testing
+import Foundation
+@testable import HTML
+
+@Suite("Tree construction conformance")
+struct TreeConstructionRealConformanceTests {
+    @Test func everyCaseIsListedOrPasses() throws {
+        let expected = Harness.expectedFailures()
+        var unlistedFailures: [String] = []
+        var matched = 0
+        var total = 0
+        for url in Self.testFiles {
+            let cases = try Harness.parseTreeConstruction(url)
+            for (i, c) in cases.enumerated() {
+                total += 1
+                // Skip fragment and scripting cases for now (M4).
+                if c.isFragment || c.scriptOn == true { continue }
+                let actual = renderTree(c.data)
+                if actual == c.document {
+                    matched += 1
+                } else {
+                    let key = "tree-construction/\(url.lastPathComponent): case \(i + 1): tree construction not implemented (M3)"
+                    if !expected.contains(key) {
+                        unlistedFailures.append(key)
+                    }
+                }
+            }
+        }
+        print("tree-construction: \(matched) matched of \(total)")
+        #expect(unlistedFailures.isEmpty, Comment(rawValue: "unlisted tree-construction failures: " + unlistedFailures.prefix(5).joined(separator: "; ")))
+    }
+
+    /// Render the parsed tree in the test's pipe-indented format.
+    private func renderTree(_ data: String) -> String {
+        let doc = HTMLParser.parse(data)
+        var lines: [String] = []
+        renderNode(.document(doc), depth: 0, into: &lines)
+        return lines.joined(separator: "\n")
+    }
+
+    private func renderNode(_ node: Node, depth: Int, into lines: inout [String]) {
+        let indent = String(repeating: "|   ", count: depth)
+        switch node {
+        case .document(let doc):
+            for child in doc.children { renderNode(child, depth: 0, into: &lines) }
+        case .documentType(let dt):
+            lines.append("\(indent)<!\(dt.name)>")
+        case .element(let el):
+            var attrs = ""
+            for a in el.attributes { attrs += " \(a.name)=\"\(a.value)\"" }
+            lines.append("\(indent)<\(el.localName)\(attrs)>")
+            for child in el.children { renderNode(child, depth: depth + 1, into: &lines) }
+        case .text(let t):
+            lines.append("\(indent)\"\(t.data)\"")
+        case .comment(let c):
+            lines.append("\(indent)<--\(c.data)-->")
+        }
+    }
+
+    static var testFiles: [URL] {
+        let dir = Harness.conformanceRoot.appendingPathComponent("html5lib-tests/tree-construction")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.filter { $0.hasSuffix(".dat") }
+            .map { dir.appendingPathComponent($0) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+}
