@@ -983,9 +983,9 @@ extension Tokenizer {
         }
     }
 
-    // MARK: - Processing instruction states (§13.2.5.33–§13.2.5.36)
+    // MARK: - Processing instruction states (§13.2.5.73–§13.2.5.76)
 
-    /// The processing instruction open state (§13.2.5.33).
+    /// The processing instruction open state (§13.2.5.73).
     mutating func stepProcessingInstructionOpen(_ c: Character) {
         stream.consume()
         if isASCIILetter(c) || c == "_" {
@@ -999,64 +999,78 @@ extension Tokenizer {
         stepBogusComment(c)
     }
 
-    /// The processing instruction target state (§13.2.5.34).
+    /// The processing instruction target state (§13.2.5.74).
     mutating func stepProcessingInstructionTarget(_ c: Character) {
         stream.consume()
         switch c {
         case "\t", "\n", "\u{0C}", " ", "?", ">":
-            // The target ends; check for a disallowed target, then convert
-            // to a comment and enter the bogus comment state.
-            let target = scriptTempBuffer.lowercased()
-            if target == "xml" || target == "xml-stylesheet" {
-                recordError("disallowed-processing-instruction-target")
-            }
-            convertTempBufferToComment()
-            state = .bogusComment
-            // Reconsume in the bogus comment state.
-            stream.reconsume()
-            stepBogusComment(c)
+            finishProcessingInstructionTarget(c)
         default:
             if isASCIILetter(c) || c == "_" {
                 scriptTempBuffer.append(c)
             } else {
-                // Not a valid target character: the target ends here.
-                let target = scriptTempBuffer.lowercased()
-                if target == "xml" || target == "xml-stylesheet" {
-                    recordError("disallowed-processing-instruction-target")
-                }
-                convertTempBufferToComment()
-                state = .bogusComment
-                stream.reconsume()
-                stepBogusComment(c)
+                finishProcessingInstructionTarget(c)
             }
         }
     }
 
-    /// The processing instruction body state (§13.2.5.35).
-    mutating func stepProcessingInstructionBody(_ c: Character) {
-        stream.consume()
-        if c == "<" {
-            state = .processingInstructionRacket
+    /// End the target: a non-xml target becomes a processing instruction
+    /// token and continues in the data state; an xml target or the
+    /// invalid-first-character path becomes a comment.
+    mutating func finishProcessingInstructionTarget(_ c: Character) {
+        let target = scriptTempBuffer.lowercased()
+        if target == "xml" || target == "xml-stylesheet" {
+            recordError("disallowed-processing-instruction-target")
+            convertTempBufferToComment()
+            state = .bogusComment
+            stream.reconsume()
+            stepBogusComment(c)
             return
         }
-        scriptTempBuffer.append(c)
+        piTarget = scriptTempBuffer
+        piData = ""
+        scriptTempBuffer = ""
+        state = .processingInstructionData
+        // The terminating character is reconsumed in the data state.
+        stream.reconsume()
+        stepProcessingInstructionData(c)
     }
 
-    /// The processing instruction racket state (§13.2.5.36).
-    mutating func stepProcessingInstructionRacket(_ c: Character) {
+    /// The processing instruction data state (§13.2.5.75).
+    mutating func stepProcessingInstructionData(_ c: Character) {
         stream.consume()
-        if c == "?" {
-            state = .processingInstructionBody
-            scriptTempBuffer.append("?")
-            return
+        switch c {
+        case "?":
+            state = .processingInstructionQuestionable
+        case ">":
+            tokens.append(.processingInstruction(target: piTarget, data: piData))
+            piTarget = ""
+            piData = ""
+            state = .data
+        default:
+            piData.append(c)
         }
-        scriptTempBuffer.append("<")
-        scriptTempBuffer.append(c)
-        state = .processingInstructionBody
+    }
+
+    /// The processing instruction questionable state (§13.2.5.76).
+    mutating func stepProcessingInstructionQuestionable(_ c: Character) {
+        stream.consume()
+        switch c {
+        case ">":
+            tokens.append(.processingInstruction(target: piTarget, data: piData))
+            piTarget = ""
+            piData = ""
+            state = .data
+        default:
+            piData.append("?")
+            state = .processingInstructionData
+            stream.reconsume()
+            stepProcessingInstructionData(c)
+        }
     }
 
     /// Convert the temporary buffer to a comment: the comment's data is
-    /// "?", followed by the buffer's code points (§13.2.5.33's
+    /// "?", followed by the buffer's code points (§13.2.5.73's
     /// "convert the temporary buffer to a comment").
     mutating func convertTempBufferToComment() {
         currentComment = "?" + scriptTempBuffer

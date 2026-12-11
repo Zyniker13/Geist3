@@ -134,6 +134,8 @@ struct TokenizerRealConformanceTests {
                 return ["EndTag", name]
             case .comment(let s):
                 return ["Comment", s]
+            case .processingInstruction(let target, let data):
+                return ["ProcessingInstruction", target, data]
             }
         }
     }

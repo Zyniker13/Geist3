@@ -15,4 +15,7 @@ public enum Token: Equatable {
     case endTag(name: String)
     /// A comment token: its data (§13.2.5.11).
     case comment(String)
+    /// A processing instruction token: its target and data
+    /// (§13.2.5.33–§13.2.5.36).
+    case processingInstruction(target: String, data: String)
 }

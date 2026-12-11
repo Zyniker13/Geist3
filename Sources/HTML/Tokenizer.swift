@@ -82,12 +82,12 @@ enum TokenizerState: Equatable {
     case cdataSection
     case cdataSectionBracket
     case cdataSectionEnd
-    /// The processing instruction states (§13.2.5.33–§13.2.5.36): "<?"
-    /// treated as a comment whose data is "?target...".
+    /// The processing instruction states (§13.2.5.73–§13.2.5.76): "<?"
+    /// produces a processing instruction token with a target and data.
     case processingInstructionOpen
     case processingInstructionTarget
-    case processingInstructionBody
-    case processingInstructionRacket
+    case processingInstructionData
+    case processingInstructionQuestionable
     case tagOpen
     case endTagOpen
     case tagName
@@ -198,6 +198,9 @@ struct Tokenizer {
     var namedReferenceNameLength: Int = 0
     /// Whether the last `matchNamedReference` match ended with a semicolon.
     var namedReferenceHadSemicolon = false
+    /// The processing instruction's target and data.
+    var piTarget: String = ""
+    var piData: String = ""
     /// The parse errors collected so far, each with its spec code and the
     /// 1-based line and column where it was detected (§13.2.5's parse
     /// errors).
@@ -334,12 +337,11 @@ struct Tokenizer {
             // An unclosed CDATA section: eof-in-cdata parse error.
             recordError("eof-in-cdata")
         case .processingInstructionOpen, .processingInstructionTarget,
-             .processingInstructionBody, .processingInstructionRacket:
-            // An unclosed processing instruction: emit the comment and
-            // report eof-in-processing-instruction.
-            convertTempBufferToComment()
+             .processingInstructionData, .processingInstructionQuestionable:
+            // An unclosed processing instruction: eof-in-processing-instruction
+            // parse error; the spec emits an end-of-file token (no comment
+            // or PI token), so record the error and emit nothing.
             recordError("eof-in-processing-instruction")
-            emitComment(currentComment)
         default:
             break
         }
@@ -501,10 +503,10 @@ struct Tokenizer {
             stepProcessingInstructionOpen(c)
         case .processingInstructionTarget:
             stepProcessingInstructionTarget(c)
-        case .processingInstructionBody:
-            stepProcessingInstructionBody(c)
-        case .processingInstructionRacket:
-            stepProcessingInstructionRacket(c)
+        case .processingInstructionData:
+            stepProcessingInstructionData(c)
+        case .processingInstructionQuestionable:
+            stepProcessingInstructionQuestionable(c)
         }
     }
 
