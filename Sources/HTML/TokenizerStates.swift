@@ -673,12 +673,17 @@ extension Tokenizer {
             i += 1
         }
         if name.isEmpty { return nil }
-        // Try with the semicolon first, then without (the legacy rule).
-        for suffix in [";", ""] {
-            let key = "&" + name + suffix
+        // Try with the semicolon first (only when the input actually has
+        // one at this position), then without (the legacy rule).
+        if stream.peek(i) == ";" {
+            let key = "&" + name + ";"
             if let entry = table[key] {
-                return (entry, i + (suffix.isEmpty ? 0 : 1))
+                return (entry, i + 1)
             }
+        }
+        let keyNoSemi = "&" + name
+        if let entry = table[keyNoSemi] {
+            return (entry, i)
         }
         return nil
     }

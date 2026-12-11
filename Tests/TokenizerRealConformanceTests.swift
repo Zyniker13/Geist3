@@ -32,6 +32,7 @@ struct TokenizerRealConformanceTests {
         // Break the failures down by the first token type expected, to
         // show which states are missing.
         var byExpected = [String: Int]()
+        var byFile = [String: Int]()
         var doctypeMismatches: [String] = []
         var characterMismatches: [String] = []
         var startTagMismatches: [String] = []
@@ -43,6 +44,7 @@ struct TokenizerRealConformanceTests {
                 let expected = expectedTokens(c)
                 if actual != expected, let first = expected.first {
                     byExpected[first[0], default: 0] += 1
+                    byFile[name, default: 0] += 1
                     if first[0] == "DOCTYPE" && doctypeMismatches.count < 6 {
                         doctypeMismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
                     }
@@ -57,6 +59,7 @@ struct TokenizerRealConformanceTests {
         }
         let sorted = byExpected.sorted { $0.value > $1.value }
         print("failures by expected first token: \(sorted.prefix(10))")
+        print("failures by file: \(byFile.sorted { $0.value > $1.value }.prefix(8))")
         for m in doctypeMismatches { print("DOCTYPE-MISMATCH " + m) }
         for m in characterMismatches { print("CHAR-MISMATCH " + m) }
         for m in startTagMismatches { print("STARTTAG-MISMATCH " + m) }
