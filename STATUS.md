@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 803/1,792 cases (44.8%). The adoption agency now inserts the clone below the furthest block so the furthest block stays the current node for subsequent siblings, fixing the trailing-content cases (§13.2.6.4.5). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining adoption fixtures (the nested and table cases), then M4.
+- **Last done:** tree builder at 802/1,792 cases (44.8%). hr now closes an open p and search was added to the close-a-p set (§13.2.6.4.5), per the conformance suite. The adoption agency handles the classic and trailing-content cases. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the `</p>` empty-p placement, the remaining adoption fixtures (nested/table), then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
