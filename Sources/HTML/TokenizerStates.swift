@@ -136,8 +136,11 @@ extension Tokenizer {
             state = .data
         default:
             // Attribute names are lowercased (the spec's attribute name
-            // state lowercases ASCII upper alpha).
-            currentAttribute = Attribute(name: String(c).lowercased(), value: "")
+            // state lowercases ASCII upper alpha) and a NUL becomes
+            // U+FFFD.
+            var name = ""
+            appendReplacingNUL(c, to: &name)
+            currentAttribute = Attribute(name: name.lowercased(), value: "")
             state = .attributeName
         }
     }
@@ -185,13 +188,7 @@ extension Tokenizer {
         case "&":
             currentAttribute?.value = ""
             state = .attributeValueUnquoted
-            // Character references in unquoted values are handled by the
-            // character reference states; for now the raw "&" goes in.
-            if currentAttribute != nil {
-                var av = currentAttribute!.value
-                appendReplacingNUL(c, to: &av)
-                currentAttribute?.value = av
-            }
+            appendCharacterReferenceToAttributeValue()
         case "'":
             currentAttribute?.value = ""
             state = .attributeValueSingleQuoted
@@ -201,9 +198,16 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
+            // The character starts the unquoted value: append it here
+            // rather than re-entering a step function (which would consume
+            // the next character too).
             currentAttribute?.value = ""
             state = .attributeValueUnquoted
-            stepAttributeValueUnquoted(c)
+            if currentAttribute != nil {
+                var av = ""
+                appendReplacingNUL(c, to: &av)
+                currentAttribute?.value = av
+            }
         }
     }
 
