@@ -27,6 +27,21 @@ struct TreeConstructionRealConformanceTests {
             }
         }
         print("tree-construction: \(matched) matched of \(total)")
+        // Per-file breakdown.
+        var perFile: [String: (Int, Int)] = [:]
+        for url in Self.testFiles {
+            let cases = try Harness.parseTreeConstruction(url)
+            var m = 0, t = 0
+            for c in cases {
+                if c.isFragment || c.scriptOn == true { continue }
+                t += 1
+                if renderTree(c.data) == c.document { m += 1 }
+            }
+            perFile[url.lastPathComponent] = (m, t)
+        }
+        for (name, (m, t)) in perFile.sorted(by: { $0.value.1 > $1.value.1 }).prefix(12) {
+            print("  \(name): \(m)/\(t)")
+        }
         #expect(unlistedFailures.isEmpty, Comment(rawValue: "unlisted tree-construction failures: " + unlistedFailures.prefix(5).joined(separator: "; ")))
     }
 
@@ -46,7 +61,7 @@ struct TreeConstructionRealConformanceTests {
         case .document(let doc):
             for child in doc.children { renderNode(child, depth: 0, into: &lines) }
         case .documentType(let dt):
-            lines.append("\(indent)<!\(dt.name)>")
+            lines.append("\(indent)<!DOCTYPE \(dt.name)>")
         case .element(let el):
             var attrs = ""
             for a in el.attributes { attrs += " \(a.name)=\"\(a.value)\"" }

@@ -19,6 +19,8 @@ extension TreeBuilder {
             processInHead(token)
         case .afterHead:
             processAfterHead(token)
+        case .text:
+            processText(token)
         case .inBody:
             processInBody(token)
         default:
@@ -101,15 +103,41 @@ extension TreeBuilder {
             openElements.removeLast()
             insertionMode = .afterHead
         case .startTag(let n, _, _) where n == "title" || n == "style" || n == "script" || n == "link":
-            // A foreign-content or rawtext element: insert it and let the
-            // tokenizer's content-model state handle its content. For now,
-            // insert the start tag.
-            insertStartTag(token)
+            // A rawtext or foreign element: insert it, push it, and switch
+            // to the text insertion mode so its content lands inside it.
+            let el = Element(namespace: .html, localName: n)
+            if case .startTag(_, let attrs, _) = token { el.attributes = attrs }
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            if n == "link" {
+                // <link> is a void element: pop it immediately.
+                openElements.removeLast()
+            } else {
+                previousModeBeforeText = .inHead
+                insertionMode = .text
+            }
         default:
             // Pop head and reconsume in after-head.
             openElements.removeLast()
             insertionMode = .afterHead
             processAfterHead(token)
+        }
+    }
+
+    /// The text insertion mode (§13.2.6.4.6): character tokens are inserted
+    /// at the current node; an end tag whose name matches the current node
+    /// pops it and returns to the previous mode.
+    mutating func processText(_ token: Token) {
+        switch token {
+        case .character(let text):
+            insertText(text)
+        case .endTag(let name):
+            if let top = openElements.last, top.localName == name {
+                openElements.removeLast()
+                insertionMode = previousModeBeforeText
+            }
+        default:
+            break
         }
     }
 

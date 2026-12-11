@@ -15,6 +15,8 @@ struct TreeBuilder {
     var openElements: [Element] = []
     /// The current insertion mode (§13.2.6.5).
     var insertionMode: InsertionMode = .initial
+    /// The insertion mode to return to after the text mode ends.
+    var previousModeBeforeText: InsertionMode = .inHead
     /// The parser pause and other flags are not needed here.
 
     init() {
