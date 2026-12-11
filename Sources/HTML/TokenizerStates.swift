@@ -1628,6 +1628,7 @@ extension Tokenizer {
             if c == "-" {
                 state = .commentStartDash
             } else if c == ">" {
+                recordError("abrupt-closing-of-empty-comment")
                 // Abrupt closing of an empty comment: parse error.
                 emitComment("")
                 state = .data
@@ -1642,6 +1643,7 @@ extension Tokenizer {
             if c == "-" {
                 state = .commentEnd
             } else if c == ">" {
+                recordError("abrupt-closing-of-empty-comment")
                 emitComment("")
                 state = .data
             } else {
