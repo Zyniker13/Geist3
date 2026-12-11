@@ -192,6 +192,9 @@ struct Tokenizer {
     /// The end tag name buffered during the script data end tag name
     /// states.
     var scriptEndTagName: String = ""
+    /// The script end tag name with its original case, for emitting the
+    /// "</name" as text when the name is not "script" (§13.2.5.17).
+    var scriptEndTagNameOriginal: String = ""
     /// The name matched by the last `matchNamedReference` call, and its
     /// length, for the attribute rule's semicolon check.
     var namedReferenceName: String = ""
@@ -357,14 +360,19 @@ struct Tokenizer {
             // "/" as text (§13.2.5.16's EOF).
             emitText("<")
             emitText("/")
+        case .scriptDataLessThanSign:
+            // EOF in the script data less-than sign state: emit the "<" as
+            // text (§13.2.5.15's EOF).
+            emitText("<")
         case .scriptDataEndTagName:
             // EOF in the script data end tag name state: the name is not a
             // complete "</script>", so emit the "<", "/", and name as text
-            // (§13.2.5.17's EOF).
+            // with its original case (§13.2.5.17's EOF).
             emitText("<")
             emitText("/")
-            emitText(scriptEndTagName)
+            emitText(scriptEndTagNameOriginal)
             scriptEndTagName = ""
+            scriptEndTagNameOriginal = ""
         default:
             break
         }

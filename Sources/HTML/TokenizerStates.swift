@@ -1183,6 +1183,7 @@ extension Tokenizer {
         stream.consume()
         if isASCIILetter(c) {
             scriptEndTagName = String(c).lowercased()
+            scriptEndTagNameOriginal = String(c)
             state = .scriptDataEndTagName
             return
         }
@@ -1222,6 +1223,7 @@ extension Tokenizer {
         default:
             if isASCIILetter(c) {
                 scriptEndTagName += c.lowercased()
+                scriptEndTagNameOriginal.append(c)
             } else {
                 flushScriptEndTagAsText()
             }
@@ -1229,12 +1231,14 @@ extension Tokenizer {
     }
 
     /// Emit the buffered "</name..." as text (the end tag was not
-    /// "script"), then continue in the script data state.
+    /// "script"), then continue in the script data state. The name is
+    /// emitted with its original case (§13.2.5.17).
     mutating func flushScriptEndTagAsText() {
         emitText("<")
         emitText("/")
-        emitText(scriptEndTagName)
+        emitText(scriptEndTagNameOriginal)
         scriptEndTagName = ""
+        scriptEndTagNameOriginal = ""
         state = .scriptData
     }
 
