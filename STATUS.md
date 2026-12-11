@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder foundation plus the in-body structural rules (close-a-p-element, the special-element set, insert-an-HTML-element); the tree-construction conformance harness matches 174/1,792 cases (9.7%) (2026-12-11).
-- **Next step:** continue the tree builder's insertion modes (§13.2.6.4) and named algorithms (the adoption agency, foster parenting, foreign content), then M4 (fragments and scripting).
+- **Last done:** tree builder at 419/1,792 cases (23.4%); blocks.dat is 48/48. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, void elements, the in-body structural rules (close-a-p-element, end tags for body/html/p/li/dd/dt and block elements), and implied head/body at EOF (2026-12-11).
+- **Next step:** the larger named algorithms — foreign content (SVG/MathML), templates, the table insertion modes, and the adoption agency algorithm — then M4 (fragments and scripting).
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
