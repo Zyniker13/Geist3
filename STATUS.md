@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 805/1,792 cases (44.9%), stable. The template insertion mode stack (§13.2.6.4.11) was implemented (in-head and in-body templates push their entry mode; the end tag and EOF pop the stack) but caused regressions (domjs-unsafe -12, total -7) traced to an unclear interaction with foreign-content CDATA cases; reverted. The stack approach is correct but needs implementation that does not regress the foreign content path. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the template insertion mode stack without the foreign-content regression, then template-in-head, then surgical foster parenting, then M4.
+- **Last done:** tree builder at 812/1,792 cases (45.3%); domjs-unsafe is 27/49. CDATA sections inside SVG/MathML are now text, not comments (§13.2.6.5), fixing the foreign-content CDATA cases. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the template insertion mode stack (without the earlier regression), then template-in-head, then surgical foster parenting, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
