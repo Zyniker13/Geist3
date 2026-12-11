@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 439/1,792 cases (24.5%). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes, void elements, the in-body structural rules, the list of active formatting elements with the faithful adoption agency algorithm (from the complete spec text), and implied head/body at EOF (2026-12-11).
-- **Next step:** refine the adoption agency's node-moving for the `<a><p></a></p>` case, then foreign content (SVG/MathML) and templates, then M4.
+- **Last done:** tree builder at 439/1,792 cases (24.5%). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes, void elements, the in-body structural rules, the list of active formatting elements with the adoption agency algorithm (faithful final steps: newElement below furthestBlock, children moved), and implied head/body at EOF (2026-12-11).
+- **Next step:** refine the adoption agency's inner-loop node-tracking for the classic `<a><p></a></p>` case, then foreign content (SVG/MathML) and templates, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
