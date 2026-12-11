@@ -715,20 +715,28 @@ extension Tokenizer {
             i += 1
         }
         if name.isEmpty { return nil }
-        // Record the name and its length for the attribute rule.
-        namedReferenceName = name
-        namedReferenceNameLength = i
-        // Try with the semicolon first (only when the input actually has
-        // one at this position), then without (the legacy rule).
-        if stream.peek(i) == ";" {
-            let key = "&" + name + ";"
-            if let entry = table[key] {
-                return (entry, i + 1)
+        // Record the name and its length for the attribute rule. The
+        // longest match wins: try the full run, then progressively shorter
+        // prefixes, each with an optional semicolon.
+        var prefix = name
+        while !prefix.isEmpty {
+            namedReferenceName = prefix
+            namedReferenceNameLength = prefix.count
+            // Try with the semicolon first (only when the input actually
+            // has one right after this prefix), then without (the legacy
+            // rule).
+            if stream.peek(prefix.count) == ";" {
+                let key = "&" + prefix + ";"
+                if let entry = table[key] {
+                    return (entry, prefix.count + 1)
+                }
             }
-        }
-        let keyNoSemi = "&" + name
-        if let entry = table[keyNoSemi] {
-            return (entry, i)
+            let keyNoSemi = "&" + prefix
+            if let entry = table[keyNoSemi] {
+                return (entry, prefix.count)
+            }
+            // Drop the last character and try again.
+            prefix.removeLast()
         }
         return nil
     }
