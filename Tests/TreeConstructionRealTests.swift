@@ -85,7 +85,8 @@ struct TreeConstructionRealConformanceTests {
         case .text(let t):
             lines.append("\(indent)\"\(t.data)\"")
         case .comment(let c):
-            lines.append("\(indent)<--\(c.data)-->")
+            // html5lib renders a comment as "<!-- " + data + " -->".
+            lines.append("\(indent)<!-- \(c.data) -->")
         case .documentFragment(let fragment):
             lines.append("\(indent)content")
             for child in fragment.children { renderNode(child, depth: depth + 1, into: &lines) }
