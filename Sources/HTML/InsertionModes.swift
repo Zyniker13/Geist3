@@ -664,13 +664,25 @@ extension TreeBuilder {
     }
 
     /// Whether an element is in scope (§13.2.5.12's "has an element in
-    /// scope" for a specific element).
+    /// scope" for a specific element). The default scope's boundaries are
+    /// applet, caption, html, table, td, th, marquee, object, and template
+    /// (§13.2.5.12's "has an element in scope" list); p is not a boundary.
     func isInScope(_ element: Element) -> Bool {
         for e in openElements.reversed() {
             if e === element { return true }
-            if isSpecial(e) { return false }
+            if isScopeBoundary(e) { return false }
         }
         return false
+    }
+
+    /// Whether an element is a boundary for the default scope (§13.2.5.12's
+    /// "has an element in scope").
+    func isScopeBoundary(_ element: Element) -> Bool {
+        let boundaries: Set<String> = [
+            "applet", "caption", "html", "table", "td", "th", "marquee",
+            "object", "template",
+        ]
+        return boundaries.contains(element.localName)
     }
 
     /// The topmost node lower in the stack than the given index that is a
