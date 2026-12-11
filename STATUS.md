@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 805/1,792 cases (44.9%), stable. The template-in-head rule (§13.2.6.4.4) was implemented but the accompanying finish()/mode-return changes caused a SIGBUS (nested-template infinite loop in finish() when previousModeBeforeText is .inTemplate); reverted. The template insertion modes need a proper stack of template insertion modes (§13.2.6.4.11) before template-in-head and post-template handling can land safely. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** a stack of template insertion modes (§13.2.6.4.11), then template-in-head, then surgical foster parenting, then M4.
+- **Last done:** tree builder at 805/1,792 cases (44.9%), stable. The template insertion mode stack (§13.2.6.4.11) was implemented (in-head and in-body templates push their entry mode; the end tag and EOF pop the stack) but caused regressions (domjs-unsafe -12, total -7) traced to an unclear interaction with foreign-content CDATA cases; reverted. The stack approach is correct but needs implementation that does not regress the foreign content path. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the template insertion mode stack without the foreign-content regression, then template-in-head, then surgical foster parenting, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
