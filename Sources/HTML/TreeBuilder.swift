@@ -23,6 +23,11 @@ struct TreeBuilder {
     /// The stack of template insertion modes (§13.2.6.4.11): the insertion
     /// mode to return to when each open template's end tag is seen.
     var templateInsertionModes: [InsertionMode] = []
+    /// The stack of open elements inside the current template's content
+    /// fragment (§13.2.6.4.11): the content elements are inserted into the
+    /// content fragment following this hierarchy, separate from the main
+    /// stack of open elements.
+    var templateContentElements: [Element] = []
     /// The parser pause and other flags are not needed here.
 
     init() {
