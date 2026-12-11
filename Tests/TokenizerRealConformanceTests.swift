@@ -88,7 +88,10 @@ struct TokenizerRealConformanceTests {
             case .startTag(let name, let attrs, _):
                 var out = ["StartTag", name]
                 if !attrs.isEmpty {
-                    out.append(attrs.map { "\($0.name)=\($0.value)" }.joined(separator: " "))
+                    // The test data renders attributes as a dict literal:
+                    // {"name": "value", ...}.
+                    let parts = attrs.map { "\"\($0.name)\": \"\($0.value)\"" }
+                    out.append("{" + parts.joined(separator: ", ") + "}")
                 }
                 return out
             case .endTag(let name):
@@ -102,12 +105,28 @@ struct TokenizerRealConformanceTests {
     /// The expected tokens from a test case, rendered the same way.
     private func expectedTokens(_ c: Harness.TokenizerCase) -> [[String]] {
         c.output.map { token in
-            token.map { field -> String in
-                if let s = field as? String { return s }
-                if field == nil { return "<null>" }
-                if let b = field as? Bool { return b ? "True" : "False" }
-                return String(describing: field!)
+            var out: [String] = []
+            for (i, field) in token.enumerated() {
+                if i == 0 {
+                    // The token type.
+                    out.append(field as? String ?? String(describing: field ?? ""))
+                    continue
+                }
+                if let s = field as? String {
+                    out.append(s)
+                } else if field == nil {
+                    out.append("<null>")
+                } else if let b = field as? Bool {
+                    out.append(b ? "True" : "False")
+                } else if let dict = field as? [String: String] {
+                    // Attributes: render as {"name": "value", ...}.
+                    let parts = dict.sorted { $0.key < $1.key }.map { "\"\($0.key)\": \"\($0.value)\"" }
+                    out.append("{" + parts.joined(separator: ", ") + "}")
+                } else {
+                    out.append(String(describing: field!))
+                }
             }
+            return out
         }
     }
 }
