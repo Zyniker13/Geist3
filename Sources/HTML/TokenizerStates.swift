@@ -85,9 +85,11 @@ extension Tokenizer {
             isEndTag = true
             state = .tagName
         case ">":
+            recordError("missing-end-tag-name")
             // Missing end-tag name: parse error, ignore the token.
             state = .data
         default:
+            recordError("invalid-first-character-of-tag-name")
             // Bogus comment: the character that triggered it starts the
             // data (it was already consumed, so seed with NUL replacement).
             var cc = ""
