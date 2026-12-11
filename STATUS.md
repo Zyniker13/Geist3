@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 907/1,792 cases (50.6%); tests16 is 188/197 and tests19 is 29/103. Unexpected end tags in the before-head and after-head modes are now ignored rather than creating the head or body. plaintext closes an open p. noscript is an RCDATA element with scripting disabled. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining tests19 in-body/foreign cases and the tests1 adoption/scope cases, then M4.
+- **Last done:** tree builder at 919/1,792 cases (51.3%). The ruby elements (rb, rtc, rp, rt) now generate implied end tags when a ruby element is in scope (§13.2.6.4.5), and generateImpliedEndTags is implemented (popping dd, dt, li, optgroup, option, p, rb, rp, rt, rtc). Unexpected end tags in the before-head and after-head modes are ignored. plaintext closes an open p. noscript is an RCDATA element. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the ruby-in-p cases (rt/rp inside a p inside ruby), the tests1 adoption/scope cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
