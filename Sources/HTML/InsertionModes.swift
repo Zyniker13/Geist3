@@ -246,6 +246,19 @@ extension TreeBuilder {
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
     mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute]) {
+        // "A start tag whose tag name is button" (§13.2.6.4.5): if the
+        // stack has a button element in scope, parse error, generate implied
+        // end tags, and pop until a button has been popped; then insert.
+        if name == "button" {
+            if hasInScope("button") {
+                recordTreeError("unexpected-button-start-tag-in-existing-button")
+                generateImpliedEndTags()
+                popUntil("button")
+            }
+            reconstructActiveFormattingElements()
+            insertHTMLElement(name, attrs)
+            return
+        }
         // "A start tag whose tag name is one of h1-h6" (§13.2.6.4.5): if
         // the stack has a p element in button scope, close a p element; if
         // the current node is a heading, pop it (a parse error); then
