@@ -30,6 +30,51 @@ extension TreeBuilder {
         }
     }
 
+    /// The end of the token stream (§13.2.6.5's "if the stack of open
+    /// elements has one element or that element is not html, then ..."):
+    /// generate the implied head and body when the parse ends before they
+    /// were created.
+    mutating func finish() {
+        switch insertionMode {
+        case .initial, .beforeHTML:
+            // No html element yet: create it, then continue.
+            if openElements.isEmpty || openElements.last?.localName != "html" {
+                let html = Element(namespace: .html, localName: "html")
+                document.children.append(.element(html))
+                openElements.append(html)
+            }
+            insertionMode = .beforeHead
+            finish()
+        case .beforeHead:
+            // Implied head: create it and continue in in-head.
+            let head = Element(namespace: .html, localName: "head")
+            appendChildToCurrent(.element(head))
+            openElements.append(head)
+            insertionMode = .inHead
+            finish()
+        case .inHead:
+            // Implied head: pop head and continue in after-head.
+            openElements.removeLast()
+            insertionMode = .afterHead
+            finish()
+        case .afterHead:
+            // Implied body: create it.
+            let body = Element(namespace: .html, localName: "body")
+            appendChildToCurrent(.element(body))
+            openElements.append(body)
+            insertionMode = .inBody
+        case .text:
+            // The rawtext element is still open: pop it.
+            if let top = openElements.last {
+                openElements.removeLast()
+            }
+            insertionMode = previousModeBeforeText
+            finish()
+        default:
+            break
+        }
+    }
+
     /// The initial insertion mode (§13.2.6.4.1): a doctype switches to
     /// before-HTML; anything else switches to before-HTML after inserting
     /// nothing.
@@ -301,7 +346,21 @@ extension TreeBuilder {
         let el = Element(namespace: .html, localName: name)
         el.attributes = attrs
         appendChildToCurrent(.element(el))
-        openElements.append(el)
+        // Void elements (§13.2.6.2's "void elements") are inserted but
+        // never pushed onto the stack of open elements.
+        if !isVoid(name) {
+            openElements.append(el)
+        }
+    }
+
+    /// Whether an element is a void element (§13.2.6.2's "void elements").
+    func isVoid(_ name: String) -> Bool {
+        let void: Set<String> = [
+            "area", "base", "basefont", "bgsound", "br", "col", "embed",
+            "frame", "hr", "img", "input", "keygen", "link", "meta",
+            "param", "source", "track", "wbr",
+        ]
+        return void.contains(name)
     }
 
     mutating func handleEndTagInBody(_ name: String) {

@@ -26,6 +26,7 @@ public enum HTMLParser {
         for token in tokens {
             builder.process(token)
         }
+        builder.finish()
         return builder.document
     }
 
