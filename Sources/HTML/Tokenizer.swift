@@ -369,10 +369,14 @@ struct Tokenizer {
         case .scriptDataDoubleEscapeEnd:
             stepScriptDataDoubleEscapeEnd(c)
         case .plaintext:
-            // Not yet implemented: consume as data so the tokenizer makes
-            // progress. M2 replaces these with the real states.
+            // The PLAINTEXT state (§13.2.5.5): every character is text
+            // until EOF; a NUL becomes U+FFFD.
             stream.consume()
-            currentText.append(c)
+            if c == "\u{00}" {
+                currentText.append("\u{FFFD}")
+            } else {
+                currentText.append(c)
+            }
         }
     }
 

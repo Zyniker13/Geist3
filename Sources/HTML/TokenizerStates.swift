@@ -1147,6 +1147,11 @@ extension Tokenizer {
     /// character references; RAWTEXT does not.
     mutating func stepRcDataRawText(_ c: Character, rcdata: Bool) {
         stream.consume()
+        if c == "\u{00}" {
+            // Unexpected NULL: parse error, emit U+FFFD.
+            currentText.append("\u{FFFD}")
+            return
+        }
         if c == "&" && rcdata {
             // Character reference in RCDATA: the same named and numeric
             // matching as the data state. The "&" is consumed; the next
