@@ -1452,6 +1452,16 @@ extension Tokenizer {
         case "<":
             state = .scriptDataDoubleEscapedLessThanSign
             emitText("<")
+        case ">":
+            // The double escaped dash dash state closes the comment-like
+            // sequence on ">" and returns to the script data state
+            // (§13.2.5.29); the single dash state treats it as data.
+            if doubleDash {
+                state = .scriptData
+            } else {
+                state = .scriptDataDoubleEscaped
+            }
+            emitText(">")
         default:
             // The character is data; emit it here rather than re-entering
             // a step function (which would consume it twice).
