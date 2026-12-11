@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 884/1,792 cases (49.4%); tests1 is 57/112. Unexpected end tags in the in-head mode are now ignored rather than popping the head (§13.2.6.4.4). Foreign elements render as `<namespace> <localName>`. svg/math foster parenting, the template insertion mode stack, template-in-head, and CDATA inside SVG/MathML are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining tests1 adoption/scope cases and the foreign content fixtures, then M4.
+- **Last done:** tree builder at 884/1,792 cases (49.4%); tests1 is 57/112. Unexpected end tags in the in-head mode are ignored rather than popping the head. A stricter "any other end tag" rule (walking up the stack and stopping at special elements) was tried to fix the button-scope case (`<span><button>foo</span>bar`) but was net negative (-4) and reverted; the button-scope end-tag handling needs a more careful implementation. Foreign elements render as `<namespace> <localName>`. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the button-scope end-tag handling without regression, then the remaining tests1 and foreign content fixtures, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
