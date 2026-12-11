@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 928/1,792 cases (51.8%); tests19 is 34/103. The heading end-tag rule (§13.2.6.4.5) is implemented with generate implied end tags and pop-until-heading. The after-body comment is inserted at the html element. A self-closing svg/math element no longer establishes foreign content. "Reconstruct the active formatting elements" is implemented per §13.2.6.4.2. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the heading/list end-tag edge cases (cases 22, 24), the deep adoption agency cases, then M4.
+- **Last done:** tree builder at 933/1,792 cases (52.1%); entities01 is 73/75 and the tokenizer is at 6,728/6,824 tokens. A numeric character reference with no digits now emits the `&#` as text (§13.2.5.6). The heading end-tag rule, the after-body comment at html, the self-closing foreign elements, and "reconstruct the active formatting elements" are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the tag-name lowercasing case (entities01 case 10) and the deep adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
