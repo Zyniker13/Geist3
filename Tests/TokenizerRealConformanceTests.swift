@@ -18,7 +18,7 @@ struct TokenizerRealConformanceTests {
             let cases = try Harness.parseTokenizerTest(url)
             for c in cases {
                 total += 1
-                let actual = tokenizeToStrings(c.input)
+                let actual = tokenizeToStrings(c.input, initialState: c.initialStates?.first)
                 let expected = expectedTokens(c)
                 if actual == expected {
                     matched += 1
@@ -35,8 +35,18 @@ struct TokenizerRealConformanceTests {
     }
 
     /// Tokenize and render each token the way the test data spells it.
-    private func tokenizeToStrings(_ input: String) -> [[String]] {
-        var t = Tokenizer(input)
+    private func tokenizeToStrings(_ input: String, initialState: String? = nil) -> [[String]] {
+        var t: Tokenizer
+        switch initialState {
+        case "RCDATA state":
+            t = Tokenizer(input, startState: .rcdata, lastStartTag: "xmp")
+        case "RAWTEXT state":
+            t = Tokenizer(input, startState: .rawtext, lastStartTag: "xmp")
+        case "PLAINTEXT state":
+            t = Tokenizer(input, startState: .plaintext)
+        default:
+            t = Tokenizer(input)
+        }
         return t.tokenize().map { token in
             switch token {
             case .character(let s):

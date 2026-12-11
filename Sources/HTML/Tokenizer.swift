@@ -76,6 +76,14 @@ enum TokenizerState: Equatable {
     /// (§13.2.5.7's end-tag path; the spec's "after attribute name" state
     /// reached without attributes).
     case endTagSkipToClose
+    /// The RCDATA and RAWTEXT content-model states (§13.2.5.2–§13.2.5.14):
+    /// text until a "</" that names the element currently open.
+    case rcdataLessThanSign
+    case rcdataEndTagOpen
+    case rcdataEndTagName
+    case rawtextLessThanSign
+    case rawtextEndTagOpen
+    case rawtextEndTagName
 }
 
 /// The tokenizer: the state machine and its output.
@@ -96,9 +104,28 @@ struct Tokenizer {
     var isSelfClosing = false
     /// Whether the current tag token is an end tag (§13.2.5.4 sets it).
     var isEndTag = false
+    /// The name of the last start tag the tokenizer emitted, for the
+    /// "appropriate end tag token" check (§13.2.5.11).
+    var lastEmittedStartTagName: String = ""
+    /// The end tag name buffered during the RCDATA/RAWTEXT end tag name
+    /// state.
+    var rcdataEndTagBuffer: String = ""
+    /// Whether the buffered end tag name matches the last start tag.
+    var rcdataEndTagIsAppropriate = false
+    /// The end tag name the skip-to-close state is closing.
+    var currentEndTagSkipName: String = ""
 
     init(_ string: String) {
         stream = InputStream(string)
+    }
+
+    /// Create a tokenizer that starts in `state`, as the conformance
+    /// tests' `initialStates` require.
+    init(_ string: String, startState: TokenizerState,
+          lastStartTag: String? = nil) {
+        stream = InputStream(string)
+        state = startState
+        lastEmittedStartTagName = lastStartTag ?? ""
     }
 
     /// Tokenize the whole input.
@@ -189,7 +216,21 @@ struct Tokenizer {
                 emitTag()
                 state = .data
             }
-        case .characterReferenceInData, .rcdata, .rawtext, .scriptData, .plaintext:
+        case .rcdata, .rawtext:
+            stepRcDataRawText(c, rcdata: state == .rcdata)
+        case .rcdataLessThanSign:
+            stepRcDataLikeLessThanSign(c, rcdata: true)
+        case .rcdataEndTagOpen:
+            stepRcDataLikeEndTagOpen(c, rcdata: true)
+        case .rcdataEndTagName:
+            stepRcDataLikeEndTagName(c, rcdata: true)
+        case .rawtextLessThanSign:
+            stepRcDataLikeLessThanSign(c, rcdata: false)
+        case .rawtextEndTagOpen:
+            stepRcDataLikeEndTagOpen(c, rcdata: false)
+        case .rawtextEndTagName:
+            stepRcDataLikeEndTagName(c, rcdata: false)
+        case .characterReferenceInData, .scriptData, .plaintext:
             // Not yet implemented: consume as data so the tokenizer makes
             // progress. M2 replaces these with the real states.
             stream.consume()
@@ -240,6 +281,7 @@ struct Tokenizer {
         } else {
             tokens.append(.startTag(name: currentTagName, attributes: currentAttributes,
                                     selfClosing: isSelfClosing))
+            lastEmittedStartTagName = currentTagName
         }
         currentTagName = ""
         currentAttributes = []

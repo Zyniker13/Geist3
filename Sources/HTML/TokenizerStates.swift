@@ -530,6 +530,121 @@ extension Tokenizer {
         }
     }
 
+    // MARK: - RCDATA and RAWTEXT states (§13.2.5.2–§13.2.5.14)
+
+    /// The RCDATA (§13.2.5.2) and RAWTEXT (§13.2.5.3) states: text until
+    /// a "</" that names the element currently open. RCDATA also handles
+    /// character references; RAWTEXT does not.
+    mutating func stepRcDataRawText(_ c: Character, rcdata: Bool) {
+        stream.consume()
+        if c == "&" && rcdata {
+            // Character reference in RCDATA: for now, keep the raw text
+            // (the character reference states come with the entity table).
+            currentText.append(c)
+            return
+        }
+        if c == "<" {
+            state = rcdata ? .rcdataLessThanSign : .rawtextLessThanSign
+            return
+        }
+        currentText.append(c)
+    }
+
+    /// The RCDATA (§13.2.5.9) and RAWTEXT (§13.2.5.12) less-than sign
+    /// states.
+    mutating func stepRcDataLikeLessThanSign(_ c: Character, rcdata: Bool) {
+        stream.consume()
+        if c == "/" {
+            // Temporary buffer cleared; the end tag name follows.
+            rcdataEndTagBuffer = ""
+            rcdataEndTagIsAppropriate = false
+            state = rcdata ? .rcdataEndTagOpen : .rawtextEndTagOpen
+            return
+        }
+        // Emit "<" and reconsume in the text state.
+        currentText.append("<")
+        state = rcdata ? .rcdata : .rawtext
+        stepRcDataRawText(c, rcdata: rcdata)
+    }
+
+    /// The RCDATA (§13.2.5.10) and RAWTEXT (§13.2.5.13) end tag open
+    /// states.
+    mutating func stepRcDataLikeEndTagOpen(_ c: Character, rcdata: Bool) {
+        stream.consume()
+        if isASCIILetter(c) {
+            rcdataEndTagBuffer = String(c).lowercased()
+            state = rcdata ? .rcdataEndTagName : .rawtextEndTagName
+            return
+        }
+        // Emit "<" and "/" and reconsume in the text state.
+        currentText.append("<")
+        currentText.append("/")
+        state = rcdata ? .rcdata : .rawtext
+        stepRcDataRawText(c, rcdata: rcdata)
+    }
+
+    /// The RCDATA (§13.2.5.11) and RAWTEXT (§13.2.5.14) end tag name
+    /// states. An end tag is appropriate when its name matches the last
+    /// start tag the tokenizer emitted.
+    mutating func stepRcDataLikeEndTagName(_ c: Character, rcdata: Bool) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            if rcdataEndTagIsAppropriate {
+                // The end tag is appropriate: skip its (ignored)
+                // attributes to the ">".
+                currentEndTagSkipName = rcdataEndTagBuffer
+                state = .endTagSkipToClose
+            } else {
+                flushRcDataEndTagAsText(rcdata: rcdata, current: c)
+            }
+        case "/":
+            if rcdataEndTagIsAppropriate {
+                currentEndTagSkipName = rcdataEndTagBuffer
+                state = .endTagSkipToClose
+            } else {
+                flushRcDataEndTagAsText(rcdata: rcdata, current: c)
+            }
+        case ">":
+            if rcdataEndTagIsAppropriate {
+                flushText()
+                tokens.append(.endTag(name: rcdataEndTagBuffer))
+                rcdataEndTagBuffer = ""
+                state = .data
+            } else {
+                flushRcDataEndTagAsText(rcdata: rcdata, current: c)
+            }
+        default:
+            if isASCIILetter(c) {
+                rcdataEndTagBuffer += c.lowercased()
+                rcdataEndTagIsAppropriate =
+                    rcdataEndTagBuffer == lastEmittedStartTagName
+            } else {
+                flushRcDataEndTagAsText(rcdata: rcdata, current: c)
+            }
+        }
+    }
+
+    /// Whether `c` is an ASCII letter (the spec's "ASCII alpha").
+    func isASCIILetter(_ c: Character) -> Bool {
+        ("a"..."z").contains(c) || ("A"..."Z").contains(c)
+    }
+
+    /// Emit the buffered "</name..." as text (the end tag was not
+    /// appropriate), then append the current character and continue in
+    /// the text state (§13.2.5.11's "anything else": emit "<", "/", the
+    /// buffer, and the current character, then reconsume in the text
+    /// state — the current character was already consumed, so it is
+    /// appended here).
+    mutating func flushRcDataEndTagAsText(rcdata: Bool, current: Character) {
+        currentText.append("<")
+        currentText.append("/")
+        currentText.append(contentsOf: rcdataEndTagBuffer)
+        currentText.append(current)
+        rcdataEndTagBuffer = ""
+        state = rcdata ? .rcdata : .rawtext
+    }
+
     // MARK: - Bogus comment state (§13.2.5.78's bogus comment)
 
     mutating func stepBogusComment(_ c: Character) {
