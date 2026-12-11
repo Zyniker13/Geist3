@@ -462,6 +462,9 @@ extension TreeBuilder {
             // The void elements that close an open p in the conformance
             // suite (§13.2.6.4.5's close-a-p-element rule).
             "hr",
+            // plaintext closes an open p (§13.2.6.4.5's "a start tag whose
+            // tag name is plaintext").
+            "plaintext",
         ]
         return closes.contains(name)
     }
