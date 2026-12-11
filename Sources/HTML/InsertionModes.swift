@@ -366,9 +366,12 @@ extension TreeBuilder {
             // "Any other end tag" in the after-head mode (§13.2.6.4.5): a
             // parse error; ignore the token (do not create the body).
             recordTreeError("unexpected-end-tag-after-head")
-        case .startTag(let n, _, _) where n == "body":
+        case .startTag(let n, let attrs, _) where n == "body":
             appendHeadToOpenElements()
             let body = Element(namespace: .html, localName: "body")
+            // The body element carries the token's attributes (§13.2.6.4.6's
+            // "a start tag whose tag name is body").
+            body.attributes = attrs
             appendChildToCurrent(.element(body))
             openElements.append(body)
             insertionMode = .inBody
@@ -676,7 +679,10 @@ extension TreeBuilder {
         if name == "svg" || name == "math" {
             let ns: Namespace = name == "svg" ? .svg : .mathML
             let el = Element(namespace: ns, localName: name)
-            el.attributes = attrs
+            // Adjust the foreign attributes for the token (§13.2.6.5): the
+            // namespaced attribute table and the namespace-specific
+            // adjustments apply to the svg and math elements too.
+            el.attributes = adjustForeignAttributes(attrs, namespace: ns)
             // Foster parenting (§13.2.6.5): when the current node is a table
             // section, the foreign element is misnested in a table and is
             // inserted before the table instead of inside it.
@@ -962,11 +968,21 @@ extension TreeBuilder {
     /// adjustment case-fixes specific names; the SVG adjustment fixes the
     /// camelCase attribute names from the spec's table.
     func adjustForeignAttributes(_ attrs: [Attribute], namespace: Namespace) -> [Attribute] {
+        // "Adjust foreign attributes for a token" (§13.2.6.5): first, the
+        // namespaced attribute table fixes namespaced attributes (xlink and
+        // xml attributes) into their prefix, local name, and namespace.
+        var result = attrs.map { attr -> Attribute in
+            if let ns = Self.namespacedAttributes[attr.name],
+               attr.namespace == .html {
+                return Attribute(namespace: ns.namespace, name: ns.localName, value: attr.value)
+            }
+            return attr
+        }
         switch namespace {
         case .mathML:
             // "adjust MathML attributes": if an attribute is named
             // "definitionurl", change it to "definitionURL".
-            return attrs.map { attr in
+            result = result.map { attr in
                 if attr.name.lowercased() == "definitionurl" {
                     return Attribute(namespace: attr.namespace, name: "definitionURL", value: attr.value)
                 }
@@ -975,15 +991,17 @@ extension TreeBuilder {
         case .svg:
             // "adjust SVG attributes": the table maps the lowercase name to
             // the element's camelCase name.
-            return attrs.map { attr in
-                if let adjusted = Self.svgAttributeAdjustments[attr.name.lowercased()] {
+            result = result.map { attr in
+                if attr.namespace == .html,
+                   let adjusted = Self.svgAttributeAdjustments[attr.name.lowercased()] {
                     return Attribute(namespace: attr.namespace, name: adjusted, value: attr.value)
                 }
                 return attr
             }
         default:
-            return attrs
+            break
         }
+        return result
     }
 
     /// The SVG attribute adjustment table (§13.2.6.5's "adjust SVG
@@ -1099,6 +1117,24 @@ extension TreeBuilder {
     func adjustSVGElementName(_ name: String) -> String {
         Self.svgElementAdjustments[name] ?? name
     }
+
+    /// The namespaced attribute table (§13.2.6.5's "adjust foreign
+    /// attributes for a token"): the attribute name maps to its prefix,
+    /// local name, and namespace. This fixes the use of namespaced
+    /// attributes, in particular the xlink and xml attributes.
+    static let namespacedAttributes: [String: (prefix: String?, localName: String, namespace: Namespace)] = [
+        "xlink:actuate": ("xlink", "actuate", .xlink),
+        "xlink:arcrole": ("xlink", "arcrole", .xlink),
+        "xlink:href": ("xlink", "href", .xlink),
+        "xlink:role": ("xlink", "role", .xlink),
+        "xlink:show": ("xlink", "show", .xlink),
+        "xlink:title": ("xlink", "title", .xlink),
+        "xlink:type": ("xlink", "type", .xlink),
+        "xml:lang": ("xml", "lang", .xml),
+        "xml:space": ("xml", "space", .xml),
+        "xmlns": (nil, "xmlns", .other("xmlns")),
+        "xmlns:xlink": ("xlink", "xmlns", .other("xmlns")),
+    ]
 
     // MARK: - The adoption agency algorithm (§13.2.6.4.5's "an end tag
     // whose tag name is ...", the formatting elements)
