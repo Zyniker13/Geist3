@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 798/1,792 cases (44.5%). The adoption agency now moves the furthest block's subtree up to the common ancestor and clones the formatting element into it, producing the correct `<a><p></a></p>` → body > a + p > a-clone structure (§13.2.6.4.5). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules (close-a-p, headings, button), the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining adoption agency cases (the multi-formatting-element and button-scope fixtures), then M4.
+- **Last done:** tree builder at 798/1,792 cases (44.5%). The adoption agency's classic case is fixed. The remaining adoption fixtures (adoption01 cases 2-8) have a trailing-content issue: after the agency, subsequent text nests into the formatting-element clone, but the expected places it as a sibling of the clone under the furthest block (e.g. `<a>1<p>2</a>3</p>` → p > a-clone + "3"). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the adoption agency's post-agency insertion target (the clone vs furthest block for subsequent siblings), then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
