@@ -979,7 +979,10 @@ extension Tokenizer {
                 currentComment.append("-")
                 state = .comment
             } else {
+                // "Anything else": append two dashes and the current
+                // character, then continue in the comment state.
                 var cc = currentComment
+                cc.append("-")
                 cc.append("-")
                 appendReplacingNUL(c, to: &cc)
                 currentComment = cc
