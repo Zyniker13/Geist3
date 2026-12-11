@@ -1301,6 +1301,9 @@ extension Tokenizer {
             emitText("-")
         case "<":
             state = .scriptDataEscapedLessThanSign
+        case "\u{00}":
+            recordError("unexpected-null-character")
+            emitText("\u{FFFD}")
         case ">":
             // The escaped dash dash state closes the comment on ">"; the
             // single dash state treats it as data.
