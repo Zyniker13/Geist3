@@ -940,6 +940,48 @@ extension Tokenizer {
         }
     }
 
+    // MARK: - CDATA section states (§13.2.5.69–§13.2.5.71)
+
+    /// The CDATA section state (§13.2.5.69): text until "]]>".
+    mutating func stepCDataSection(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "]":
+            state = .cdataSectionBracket
+        default:
+            emitText(String(c))
+        }
+    }
+
+    /// The CDATA section bracket state (§13.2.5.70).
+    mutating func stepCDataSectionBracket(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "]":
+            state = .cdataSectionEnd
+        default:
+            emitText("]")
+            state = .cdataSection
+            stream.reconsume()
+        }
+    }
+
+    /// The CDATA section end state (§13.2.5.71).
+    mutating func stepCDataSectionEnd(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "]":
+            emitText("]")
+        case ">":
+            state = .data
+        default:
+            emitText("]")
+            emitText("]")
+            state = .cdataSection
+            stream.reconsume()
+        }
+    }
+
     // MARK: - Script data states (§13.2.5.4, §13.2.5.15–§13.2.5.31)
 
     /// The script data state (§13.2.5.4): text until "</script". Each

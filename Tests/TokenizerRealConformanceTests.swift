@@ -108,6 +108,8 @@ struct TokenizerRealConformanceTests {
             t = Tokenizer(normalized, startState: .plaintext)
         case "Script data state":
             t = Tokenizer(normalized, startState: .scriptData)
+        case "CDATA section state":
+            t = Tokenizer(normalized, startState: .cdataSection)
         default:
             t = Tokenizer(normalized)
         }

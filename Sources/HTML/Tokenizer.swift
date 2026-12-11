@@ -74,6 +74,11 @@ enum TokenizerState: Equatable {
     case rawtext
     case scriptData
     case plaintext
+    /// The CDATA section states (§13.2.5.69–§13.2.5.71): text until
+    /// "]]>", for foreign content.
+    case cdataSection
+    case cdataSectionBracket
+    case cdataSectionEnd
     case tagOpen
     case endTagOpen
     case tagName
@@ -284,6 +289,9 @@ struct Tokenizer {
             recordError("eof-in-doctype")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
+        case .cdataSection, .cdataSectionBracket, .cdataSectionEnd:
+            // An unclosed CDATA section: eof-in-cdata parse error.
+            recordError("eof-in-cdata")
         default:
             break
         }
@@ -430,6 +438,12 @@ struct Tokenizer {
             } else {
                 currentText.append(c)
             }
+        case .cdataSection:
+            stepCDataSection(c)
+        case .cdataSectionBracket:
+            stepCDataSectionBracket(c)
+        case .cdataSectionEnd:
+            stepCDataSectionEnd(c)
         }
     }
 
