@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 715/1,792 cases (39.9%); tests16 is 118/197. The script data escaped end tag states now keep the name's original case and emit the buffered text at EOF, fixing the `<!--<` and `<!--</script` cases. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining tests16 double-escape edge cases, then the adoption agency's tree restructuring, then M4.
+- **Last done:** tree builder at 778/1,792 cases (43.4%); tests16 is 166/197. The script data double escaped less-than sign state now emits the `/` (§13.2.5.30), fixing a major cluster of script double-escape cases; the tokenizer token count rose to 6,722/6,824. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the remaining tests16 edge cases, then the adoption agency's tree restructuring, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
