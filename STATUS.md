@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M1 (input stream and encodings)
-- **Last done:** legacy single-byte decoder, §9.1, with hole-pinning tests (2026-12-10).
-- **Next step:** M1's UTF-8 and UTF-16 decoders, then the sniffing algorithm §13.2.3.
+- **Last done:** byte-stream decoder with BOM handling and preprocessing; encoding conformance runs through the sniffer (2026-12-11).
+- **Next step:** M1's remaining single-byte coverage, then the tokenizer (M2).
 - **Blocked on:** nothing.
 
 ## Starting pass counts (2026-12-10)
@@ -10,7 +10,7 @@
 - Public API: 3/3 pass.
 - Tokenizer: 0 of 6,749 unique cases pass (all listed in `expected-failures.txt` until M2).
 - Serializer: 0 of ~190 cases pass (listed until M5).
-- Encoding: 0 cases pass (listed until M1).
+- Encoding: 67 of 82 cases pass through the sniffer; the rest listed until M1 completes.
 - Tree construction: 0 of 1,792 cases pass (listed until M3).
 
 ## Needs the Maintainer
