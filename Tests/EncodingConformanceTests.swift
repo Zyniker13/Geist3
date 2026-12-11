@@ -7,16 +7,37 @@ struct EncodingConformanceTests {
     @Test func everyCaseIsListedOrPasses() throws {
         let expected = Harness.expectedFailures()
         var unlistedFailures: [String] = []
+        var newlyPassing: [String] = []
         for url in Self.testFiles {
             let cases = try Harness.parseEncodingTest(url)
-            for (i, _) in cases.enumerated() {
+            for (i, c) in cases.enumerated() {
                 let key = "encoding/\(url.lastPathComponent): case \(i + 1): encoding not implemented (M1)"
-                if !expected.contains(key) {
+                let ok = resolves(c, expectedDefault: "Windows-1252")
+                if ok {
+                    if expected.contains(key) { newlyPassing.append(key) }
+                } else if !expected.contains(key) {
                     unlistedFailures.append(key)
                 }
             }
         }
         #expect(unlistedFailures.isEmpty, Comment(rawValue: "unlisted encoding failures: " + unlistedFailures.prefix(5).joined(separator: "; ")))
+        if !newlyPassing.isEmpty {
+            print("encoding cases now passing (remove from expected-failures.txt): \(newlyPassing.count)")
+        }
+    }
+
+    /// Whether the sniffer resolves this case to the expected encoding.
+    /// A case with no BOM, meta, or pragma resolves to the parser's
+    /// default (Windows-1252 in these tests).
+    private func resolves(_ c: Harness.EncodingCase, expectedDefault: String) -> Bool {
+        let expected = EncodingSniffer.getEncoding(from: c.encoding.lowercased())
+        guard let expected = expected else { return false }
+        if let sniffed = EncodingSniffer.sniff(c.data).encoding {
+            let got = EncodingSniffer.getEncoding(from: sniffed.lowercased())
+            return got == expected
+        }
+        // Nothing sniffed: the default must be the expected encoding.
+        return EncodingSniffer.getEncoding(from: expectedDefault.lowercased()) == expected
     }
 
     @Test func harnessParsesEveryEncodingFile() throws {
