@@ -316,7 +316,11 @@ extension TreeBuilder {
     /// content is misnested (§13.2.6.5's "the appropriate place for
     /// inserting a node").
     mutating func insertTextInBody(_ text: String) {
-        if let top = openElements.last, isTableSection(top) {
+        // Foster parenting (§13.2.6.5) applies to non-whitespace character
+        // tokens misnested in a table; whitespace-only text stays in the
+        // table (§13.2.6.4.7's whitespace character tokens).
+        if let top = openElements.last, isTableSection(top),
+           !text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}" || $0 == "\r" || $0 == " " }) {
             fosterParent(.text(Text(text)), before: top)
             return
         }
