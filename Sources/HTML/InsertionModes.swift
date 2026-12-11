@@ -33,10 +33,30 @@ extension TreeBuilder {
             processInCell(token)
         case .inTemplate:
             processInTemplate(token)
+        case .afterBody, .afterAfterBody:
+            processAfterBody(token)
         default:
             // Modes not yet implemented: insert the token at the current
             // node so the tree makes progress.
             insertTokenAtCurrentNode(token)
+        }
+    }
+
+    /// The after-body and after-after-body insertion modes
+    /// (§13.2.6.4.6, §13.2.6.4.8): a comment token is inserted at the
+    /// current node; anything else is processed using the in-body rules
+    /// (after-body) or ignored (after-after-body).
+    mutating func processAfterBody(_ token: Token) {
+        switch token {
+        case .comment(let data):
+            insertElementComment(data)
+        case .endTag(let name) where name == "html":
+            insertionMode = .afterAfterBody
+        default:
+            // The after-body mode's "anything else": parse error, reconsume
+            // in the in-body mode.
+            insertionMode = .inBody
+            processInBody(token)
         }
     }
 
