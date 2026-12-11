@@ -612,33 +612,29 @@ extension TreeBuilder {
             } else {
                 activeFormattingElements.append(.element(newElement))
             }
-            // 16. Pop the stack from formattingElement down, appending the
-            // nodes from the bookmark to lastNode to newElement, then push
-            // newElement.
-            // First, gather the nodes between the bookmark and the end of
-            // the list (these are the reconstructed formatting elements).
-            var nodesToMove: [Element] = []
-            if let bm = bookmark {
-                for i in bm..<activeFormattingElements.count {
-                    if case .element(let e) = activeFormattingElements[i] {
-                        nodesToMove.append(e)
-                    }
-                }
-            }
-            // Pop the stack down to (but not including) formattingElement.
-            while openElements.last !== formattingElement, let top = openElements.last {
-                openElements.removeLast()
-            }
-            // Append the moved nodes to newElement.
-            for e in nodesToMove {
-                newElement.children.append(.element(e))
-                e.parent = .element(newElement)
-            }
-            // Remove formattingElement from the stack and insert newElement.
-            if let fi = openElements.lastIndex(where: { $0 === formattingElement }) {
+            // 16. Remove formattingElement from the stack and insert
+            // newElement immediately below furthestBlock's position.
+            if let fi = openElements.firstIndex(where: { $0 === formattingElement }) {
                 openElements.remove(at: fi)
             }
-            openElements.append(newElement)
+            // furthestBlock's position in the stack after the removal.
+            let fbIndex = openElements.firstIndex(where: { $0 === furthestBlock }) ?? openElements.count
+            openElements.insert(newElement, at: fbIndex + 1)
+            // 17. The "Keep" case: take all of furthestBlock's child nodes
+            // and append them to newElement, then insert newElement into
+            // furthestBlock (the adjusted insertion location given
+            // (furthestBlock, null) is to append).
+            let furthestBlockChildren = furthestBlock.children
+            furthestBlock.children = []
+            for child in furthestBlockChildren {
+                newElement.children.append(child)
+                switch child {
+                case .element(let e): e.parent = .element(newElement)
+                default: break
+                }
+            }
+            furthestBlock.children.append(.element(newElement))
+            newElement.parent = .element(furthestBlock)
             return
         }
     }
