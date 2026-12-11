@@ -65,7 +65,18 @@ struct TreeConstructionRealConformanceTests {
         case .element(let el):
             var attrs = ""
             for a in el.attributes { attrs += " \(a.name)=\"\(a.value)\"" }
-            lines.append("\(indent)<\(el.localName)\(attrs)>")
+            // A non-HTML-namespace element renders with its namespace:
+            // "<svg svg>", "<math mathML>".
+            let nsSuffix: String
+            switch el.namespace {
+            case .html: nsSuffix = ""
+            case .svg: nsSuffix = " svg"
+            case .mathML: nsSuffix = " mathML"
+            case .xlink: nsSuffix = " xlink"
+            case .xml: nsSuffix = " xml"
+            case .other(let s): nsSuffix = " " + s
+            }
+            lines.append("\(indent)<\(el.localName)\(nsSuffix)\(attrs)>")
             // A template's children live in its content fragment.
             if let content = el.content {
                 renderNode(.documentFragment(content), depth: depth + 1, into: &lines)

@@ -296,6 +296,17 @@ extension TreeBuilder {
             insertionMode = .inTemplate
             return
         }
+        // "A start tag whose tag name is svg or math" (§13.2.6.4.5's "any
+        // other start tag" in foreign content): insert the element in the
+        // SVG or MathML namespace (§13.2.6.5's foreign content).
+        if name == "svg" || name == "math" {
+            let ns: Namespace = name == "svg" ? .svg : .mathML
+            let el = Element(namespace: ns, localName: name)
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            return
+        }
         insertStartTagInBody(name, attrs)
     }
 
