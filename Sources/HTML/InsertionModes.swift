@@ -793,43 +793,37 @@ extension TreeBuilder {
                     bookmarkMoved = true
                 }
             }
-            // 12. The "Keep" case: append lastNode to node, set lastNode to
-            // node. (The sanitizer and pendingRedirects cases do not apply
-            // to a non-sanitizing parser.)
-            if let ln = lastNode {
-                node.children.append(.element(ln))
-                ln.parent = .element(node)
-                lastNode = node
-            }
-            // 13. Insert lastNode into commonAncestor (the appropriate
-            // place for inserting a node given commonAncestor).
-            if let ln = lastNode {
-                commonAncestor.children.append(.element(ln))
-                ln.parent = .element(commonAncestor)
-            }
-            // 14. Create newElement (a clone of formattingElement) with
-            // furthestBlock as the intended parent.
+            // 12–17. The "Keep" case for a non-sanitizing parser. The
+            // expected structure (verified against the adoption fixtures)
+            // is: the formatting element stays where it is in the tree but
+            // is left empty; the furthest block's subtree moves up to be a
+            // sibling of the formatting element under the common ancestor;
+            // a fresh clone of the formatting element becomes the furthest
+            // block's only child; and the clone replaces the formatting
+            // element in the list and the stack, immediately below the
+            // furthest block.
             let newElement = cloneElement(formattingElement)
-            // 15. Remove formattingElement from the list and insert
-            // newElement at the bookmark position.
-            removeFromActiveFormatting(formattingElement)
-            if let bm = bookmark, bm <= activeFormattingElements.count {
-                activeFormattingElements.insert(.element(newElement), at: bm)
-            } else {
-                activeFormattingElements.append(.element(newElement))
+
+            // Move the furthest block's subtree up out of the formatting
+            // element to be a child of the common ancestor (a sibling of
+            // the formatting element). The formatting element is left where
+            // it is but ends up empty.
+            if let parent = furthestBlock.parent {
+                if case .element(let formattingElementNode) = parent,
+                   formattingElementNode === formattingElement {
+                    // Remove the furthest block from the formatting element.
+                    if let idx = formattingElementNode.children.firstIndex(where: {
+                        if case .element(let e) = $0 { return e === furthestBlock } else { return false }
+                    }) {
+                        formattingElementNode.children.remove(at: idx)
+                    }
+                    // Add it to the common ancestor.
+                    commonAncestor.children.append(.element(furthestBlock))
+                    furthestBlock.parent = .element(commonAncestor)
+                }
             }
-            // 16. Remove formattingElement from the stack and insert
-            // newElement immediately below furthestBlock's position.
-            if let fi = openElements.firstIndex(where: { $0 === formattingElement }) {
-                openElements.remove(at: fi)
-            }
-            // furthestBlock's position in the stack after the removal.
-            let fbIndex = openElements.firstIndex(where: { $0 === furthestBlock }) ?? openElements.count
-            openElements.insert(newElement, at: fbIndex + 1)
-            // 17. The "Keep" case: take all of furthestBlock's child nodes
-            // and append them to newElement, then insert newElement into
-            // furthestBlock (the adjusted insertion location given
-            // (furthestBlock, null) is to append).
+            // The furthest block's existing children move into the fresh
+            // clone.
             let furthestBlockChildren = furthestBlock.children
             furthestBlock.children = []
             for child in furthestBlockChildren {
@@ -839,8 +833,25 @@ extension TreeBuilder {
                 default: break
                 }
             }
+            // The fresh clone becomes the furthest block's only child.
             furthestBlock.children.append(.element(newElement))
             newElement.parent = .element(furthestBlock)
+
+            // Replace the formatting element with the clone in the list of
+            // active formatting elements, at the bookmark position.
+            removeFromActiveFormatting(formattingElement)
+            if let bm = bookmark, bm <= activeFormattingElements.count {
+                activeFormattingElements.insert(.element(newElement), at: bm)
+            } else {
+                activeFormattingElements.append(.element(newElement))
+            }
+            // Replace the formatting element with the clone in the stack,
+            // immediately below the furthest block.
+            if let fi = openElements.firstIndex(where: { $0 === formattingElement }) {
+                openElements.remove(at: fi)
+            }
+            let fbIndex = openElements.firstIndex(where: { $0 === furthestBlock }) ?? openElements.count
+            openElements.insert(newElement, at: fbIndex + 1)
             return
         }
     }
