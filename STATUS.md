@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 830/1,792 cases (46.3%). Surgical foster parenting for misnested in-body text is in place (§13.2.6.5) — applied only in the in-body mode when the current node is a table section, so the table insertion modes are unaffected. The stack of template insertion modes, template-in-head, `</template>` popping back to the template, and CDATA inside SVG/MathML are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** foster parenting for misnested in-body elements, then the foreign content insertion mode, then M4.
+- **Last done:** tree builder at 832/1,792 cases (46.5%). Foster parenting for misnested in-body elements is in place (§13.2.6.5), extending the in-body text foster parenting to start tags. The stack of template insertion modes, template-in-head, `</template>` popping back to the template, and CDATA inside SVG/MathML are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the foreign content insertion mode (tests10/tests19), then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
