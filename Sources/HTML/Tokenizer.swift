@@ -287,10 +287,12 @@ struct Tokenizer {
             flushText()
         case .tagOpen:
             // A lone "<": emit it as text.
+            recordError("eof-before-tag-name")
             currentText.append("<")
             flushText()
         case .endTagOpen:
             // A lone "</": emit it as text.
+            recordError("eof-before-tag-name")
             currentText.append("<")
             currentText.append("/")
             flushText()
@@ -298,7 +300,9 @@ struct Tokenizer {
              .beforeAttributeValue, .attributeValueDoubleQuoted,
              .attributeValueSingleQuoted, .attributeValueUnquoted,
              .afterAttributeValueQuoted, .selfClosingStartTag:
-            // An unclosed tag: emit what was collected so far.
+            // An unclosed tag: eof-in-tag parse error, emit what was
+            // collected so far.
+            recordError("eof-in-tag")
             if let attr = currentAttribute {
                 appendAttributeDroppingDuplicates(attr)
                 currentAttribute = nil
