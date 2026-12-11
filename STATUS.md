@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 476/1,792 cases (26.6%); template.dat is 39/111. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes, the template insertion mode with its content fragment, void elements, the in-body structural rules, the list of active formatting elements with the adoption agency algorithm, and implied head/body at EOF (2026-12-11).
-- **Next step:** foreign content (SVG/MathML, tests10 at 0/54), then the adoption agency's tree restructuring, then M4.
+- **Last done:** tree builder at 589/1,792 cases (32.9%); tests16 is 94/197. The tokenizer now switches to the content-model state (script data, RAWTEXT, RCDATA) after a script/style/textarea/title start tag, which fixed the script edge cases. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, svg/math namespaces, and implied head/body at EOF (2026-12-11).
+- **Next step:** foreign content (SVG/MathML adjustments and integration points), then the adoption agency's tree restructuring, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
