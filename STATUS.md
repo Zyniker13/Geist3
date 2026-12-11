@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder foundation — the stack of open elements, the insertion-mode dispatch, and the initial/before-HTML/before-head/in-head/after-head/in-body modes wired to the tokenizer; the tree-construction conformance harness runs (0/1,792 matched, the builder is at its start) (2026-12-11).
-- **Next step:** implement the tree builder's insertion modes (§13.2.6.4) and the named algorithms (the adoption agency, foster parenting, foreign content), then M4 (fragments and scripting).
+- **Last done:** tree builder foundation plus the in-body structural rules (close-a-p-element, the special-element set, insert-an-HTML-element); the tree-construction conformance harness matches 174/1,792 cases (9.7%) (2026-12-11).
+- **Next step:** continue the tree builder's insertion modes (§13.2.6.4) and named algorithms (the adoption agency, foster parenting, foreign content), then M4 (fragments and scripting).
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
@@ -11,7 +11,7 @@
 - Tokenizer: 6,713/6,824 token cases (98.4%) and 6,756/6,824 error-code cases (99.0%) match html5lib. Every §13.2.5 state family is implemented. The remaining error gaps are a granular tail of deep edge cases.
 - Serializer: 0 of ~190 cases pass (listed until M5).
 - Encoding: 67 of 82 cases pass through the sniffer.
-- Tree construction: 0 of 1,792 cases match (the builder is at its start; M3 in progress).
+- Tree construction: 174 of 1,792 cases match (9.7%); the builder handles the initial/before-HTML/before-head/in-head/after-head/in-body modes and the in-body structural rules.
 
 ## Needs the Maintainer
 
