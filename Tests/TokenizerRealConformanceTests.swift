@@ -36,6 +36,7 @@ struct TokenizerRealConformanceTests {
         var doctypeMismatches: [String] = []
         var characterMismatches: [String] = []
         var startTagMismatches: [String] = []
+        var test3Mismatches: [String] = []
         for name in files {
             let url = dir.appendingPathComponent(name)
             let cases = try Harness.parseTokenizerTest(url)
@@ -54,6 +55,9 @@ struct TokenizerRealConformanceTests {
                     if first[0] == "StartTag" && startTagMismatches.count < 8 {
                         startTagMismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
                     }
+                    if name == "test3.test" && test3Mismatches.count < 8 {
+                        test3Mismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
+                    }
                 }
             }
         }
@@ -63,6 +67,7 @@ struct TokenizerRealConformanceTests {
         for m in doctypeMismatches { print("DOCTYPE-MISMATCH " + m) }
         for m in characterMismatches { print("CHAR-MISMATCH " + m) }
         for m in startTagMismatches { print("STARTTAG-MISMATCH " + m) }
+        for m in test3Mismatches { print("TEST3-MISMATCH " + m) }
         for m in mismatches { print(m) }
         // Not an assertion yet: this reports progress until M2 is done.
         #expect(total > 1000)

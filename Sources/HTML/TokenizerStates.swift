@@ -40,11 +40,16 @@ extension Tokenizer {
     /// decision happens immediately, per the spec.
     mutating func stepMarkupDeclarationOpen() {
         guard let c = stream.current else {
-            // EOF: the spec's eof-before-doctype path emits nothing.
+            // EOF after "<!": an empty comment (the spec's
+            // eof-before-doctype path emits a comment).
+            emitComment("")
+            state = .data
             return
         }
-        if c == "-" {
-            stream.consume()
+        // Two hyphen-minus characters: consume both and start a comment.
+        if c == "-" && stream.peek(1) == "-" {
+            stream.consume()  // first "-"
+            stream.consume()  // second "-"
             currentComment = ""
             state = .commentStart
             return
@@ -933,7 +938,9 @@ extension Tokenizer {
                 emitComment("")
                 state = .data
             } else {
-                currentComment.append(c)
+                var cc = currentComment
+                appendReplacingNUL(c, to: &cc)
+                currentComment = cc
                 state = .comment
             }
         case .commentStartDash:
@@ -944,8 +951,12 @@ extension Tokenizer {
                 emitComment("")
                 state = .data
             } else {
-                // The dash was part of the opening "--"; it is not data.
-                currentComment.append(c)
+                // Append a dash and the current character, then continue
+                // in the comment state (the dash is data here).
+                var cc = currentComment
+                cc.append("-")
+                appendReplacingNUL(c, to: &cc)
+                currentComment = cc
                 state = .comment
             }
         case .comment:
@@ -976,15 +987,11 @@ extension Tokenizer {
             }
         case .commentEndDash:
             // §13.2.5.50's comment end dash state: a second dash switches
-            // to comment end state; anything else is data.
+            // to comment end state; anything else (including ">") appends
+            // a dash and the current character, then continues in the
+            // comment state.
             if c == "-" {
                 state = .commentEnd
-            } else if c == ">" {
-                // Incorrectly closed comment (a "-->" with only one dash
-                // before it): still ends the comment.
-                currentComment.append("-")
-                emitComment(currentComment)
-                state = .data
             } else {
                 var cc = currentComment
                 cc.append("-")

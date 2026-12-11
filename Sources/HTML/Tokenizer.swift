@@ -158,6 +158,14 @@ struct Tokenizer {
             currentText.append("/")
         case .rcdataLessThanSign, .rawtextLessThanSign:
             currentText.append("<")
+        case .characterReferenceInData:
+            // An unterminated "&": emit it as text.
+            currentText.append("&")
+            flushText()
+        case .tagOpen:
+            // A lone "<": emit it as text.
+            currentText.append("<")
+            flushText()
         case .bogusComment, .comment, .commentStart, .commentStartDash,
              .commentEnd, .commentEndDash:
             // An unclosed comment: emit what was collected.
