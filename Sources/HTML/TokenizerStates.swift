@@ -131,7 +131,9 @@ extension Tokenizer {
             }
         default:
             var tn = currentTagName
-            appendReplacingNUL(c, to: &tn)
+            // Tag names are ASCII; lowercase the character (a single ASCII
+            // letter lowercases to a single Character).
+            appendReplacingNUL(c, to: &tn, lowercased: true)
             currentTagName = tn
         }
     }
@@ -1671,10 +1673,14 @@ extension Tokenizer {
     /// Append `c` to `text`, replacing a NUL with U+FFFD (the spec's
     /// unexpected-null-character parse error in comments, doctypes, tag
     /// names, and attributes).
-    mutating func appendReplacingNUL(_ c: Character, to text: inout String) {
+    mutating func appendReplacingNUL(_ c: Character, to text: inout String, lowercased: Bool = false) {
         if c == "\u{00}" {
             recordError("unexpected-null-character")
             text.append("\u{FFFD}")
+        } else if lowercased {
+            // Tag names are ASCII; a single ASCII letter lowercases to a
+            // single Character.
+            text.append(c.lowercased().first ?? c)
         } else {
             text.append(c)
         }
