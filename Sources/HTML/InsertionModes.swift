@@ -37,6 +37,8 @@ extension TreeBuilder {
             processAfterBody(token)
         case .inFrameset:
             processInFrameset(token)
+        case .inColumnGroup:
+            processInColumnGroup(token)
         default:
             // Modes not yet implemented: insert the token at the current
             // node so the tree makes progress.
@@ -66,6 +68,58 @@ extension TreeBuilder {
             // in the in-body mode.
             insertionMode = .inBody
             processInBody(token)
+        }
+    }
+
+    /// The in-column-group insertion mode (§13.2.6.4.15): a col end tag is
+    /// ignored; a character token is foster parented; a comment is inserted;
+    /// a col start tag inserts a col; a colgroup end tag pops the colgroup and
+    /// switches to in-table; anything else pops the colgroup and is reconsumed
+    /// in the in-table mode.
+    mutating func processInColumnGroup(_ token: Token) {
+        switch token {
+        case .character(let text):
+            // "A character token" in the in-column-group mode (§13.2.6.4.15):
+            // parse error, and foster parent the text. The colgroup's parent
+            // is the table, so foster parent relative to that.
+            let table = openElements.last(where: { $0.localName == "table" })
+            if let table = table {
+                fosterParent(.text(Text(text)), before: table)
+            } else {
+                appendChildToCurrent(.text(Text(text)))
+            }
+        case .comment(let data):
+            insertElementComment(data)
+        case .startTag(let name, let attrs, _) where name == "col":
+            // "A start tag whose tag name is col" (§13.2.6.4.15): insert the
+            // col element (a void element, inserted and immediately popped).
+            let col = Element(namespace: .html, localName: "col")
+            col.attributes = attrs
+            col.parent = currentNode
+            appendChildToCurrent(.element(col))
+        case .endTag(let name) where name == "colgroup":
+            // "An end tag whose tag name is colgroup" (§13.2.6.4.15): pop the
+            // colgroup element and switch to the in-table mode.
+            popColumnGroup()
+            insertionMode = .inTable
+        case .endTag(let name) where name == "col":
+            break // ignored
+        default:
+            // "Anything else" (§13.2.6.4.15): pop the colgroup element and
+            // reconsume in the in-table mode.
+            popColumnGroup()
+            insertionMode = .inTable
+            process(token)
+        }
+    }
+
+    /// Pop the colgroup element from the stack of open elements.
+    mutating func popColumnGroup() {
+        while let top = openElements.last, top.localName != "colgroup" {
+            openElements.removeLast()
+        }
+        if openElements.last?.localName == "colgroup" {
+            openElements.removeLast()
         }
     }
 
@@ -1410,8 +1464,13 @@ extension TreeBuilder {
             insertHTMLElement("tbody", [])
             insertionMode = .inTableBody
             processInTableBody(token)
-        case .startTag(let n, let attrs, _) where n == "caption" || n == "colgroup":
+        case .startTag(let n, let attrs, _) where n == "caption":
             insertHTMLElement(n, attrs)
+        case .startTag(let n, let attrs, _) where n == "colgroup":
+            // "A start tag whose tag name is colgroup" (§13.2.6.4.7): insert
+            // the colgroup element and switch to the in-column-group mode.
+            insertHTMLElement(n, attrs)
+            insertionMode = .inColumnGroup
         case .endTag(let n) where n == "table":
             // Pop to the table and switch to in-body.
             popUntil("table")
