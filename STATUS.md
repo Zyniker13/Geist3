@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 942/1,792 cases (52.6%). A second body start tag now merges its attributes into the body element (§13.2.6.4.5). Tag names are lowercased as they are built. A numeric character reference with no digits emits the `&#` as text. The heading end-tag rule, the after-body comment at html, the self-closing foreign elements, and "reconstruct the active formatting elements" are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the incomplete-tag-at-EOF cases, the foster parenting for foreign content in tables, and the deep adoption agency cases, then M4.
+- **Last done:** tree builder at 944/1,792 cases (52.7%); webkit01 is 22/52 and the tokenizer is at 6,744/6,824 tokens. An incomplete tag at EOF is now discarded, not emitted (§13.2.5). A second body start tag merges its attributes into the body element. Tag names are lowercased. A numeric character reference with no digits emits the `&#` as text. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the foster parenting for foreign content in tables and the deep adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
