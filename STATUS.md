@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 888/1,792 cases (49.6%); tests16 is 176/197. The script data double escape start state now reconsumes in the escaped state for "anything else" (§13.2.5.26), and the tokenizer token count rose to 6,724/6,824. Unexpected end tags in the in-head mode are ignored. Foreign elements render as `<namespace> <localName>`. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining tests16 script/noscript cases and the tests1 adoption/scope cases, then M4.
+- **Last done:** tree builder at 890/1,792 cases (49.7%); tests16 is 178/197. The script data double escape end state now reconsumes in the double escaped state for "anything else" (§13.2.5.31), and the tokenizer error count rose to 6,759/6,824. The script data double escape start state, in-head unexpected end tags, foreign element rendering, and the template insertion mode stack are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the remaining tests16 noscript/noframes head-placement cases and the tests1 adoption/scope cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
