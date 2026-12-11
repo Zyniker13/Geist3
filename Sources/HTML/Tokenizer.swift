@@ -182,6 +182,8 @@ struct Tokenizer {
     /// length, for the attribute rule's semicolon check.
     var namedReferenceName: String = ""
     var namedReferenceNameLength: Int = 0
+    /// Whether the last `matchNamedReference` match ended with a semicolon.
+    var namedReferenceHadSemicolon = false
     /// The parse errors collected so far, each with its spec code and the
     /// 1-based line and column where it was detected (§13.2.5's parse
     /// errors).

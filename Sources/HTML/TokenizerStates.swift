@@ -772,6 +772,7 @@ extension Tokenizer {
                         systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
         default:
+            recordError("unexpected-character-after-doctype-system-identifier")
             while let c = stream.current, c != ">" { stream.consume() }
             if stream.current == ">" { stream.consume() }
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
@@ -795,6 +796,9 @@ extension Tokenizer {
         }
         // Named reference: try the longest match in the table.
         if let (entry, consumed) = matchNamedReference() {
+            if !namedReferenceHadSemicolon {
+                recordError("missing-semicolon-after-character-reference")
+            }
             currentText.append(contentsOf: entry.characters)
             stream.advance(by: consumed)
             state = .data
@@ -835,11 +839,13 @@ extension Tokenizer {
             if stream.peek(prefix.count) == ";" {
                 let key = "&" + prefix + ";"
                 if let entry = table[key] {
+                    namedReferenceHadSemicolon = true
                     return (entry, prefix.count + 1)
                 }
             }
             let keyNoSemi = "&" + prefix
             if let entry = table[keyNoSemi] {
+                namedReferenceHadSemicolon = false
                 return (entry, prefix.count)
             }
             // Drop the last character and try again.
