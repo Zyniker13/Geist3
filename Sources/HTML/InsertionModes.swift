@@ -346,9 +346,12 @@ extension TreeBuilder {
             "address", "article", "aside", "blockquote", "center", "details",
             "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure",
             "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p",
-            "section", "summary", "ul",
+            "search", "section", "summary", "ul",
             "h1", "h2", "h3", "h4", "h5", "h6",
             "pre", "listing", "form", "li", "dd", "dt",
+            // The void elements that close an open p in the conformance
+            // suite (§13.2.6.4.5's close-a-p-element rule).
+            "hr",
         ]
         return closes.contains(name)
     }
