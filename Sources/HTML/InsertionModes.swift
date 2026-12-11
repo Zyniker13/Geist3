@@ -430,7 +430,27 @@ extension TreeBuilder {
     }
 
     mutating func insertElementComment(_ data: String) {
+        // Foreign content (§13.2.6.5): inside SVG or MathML, a CDATA
+        // section is text, not a comment. The tokenizer emits it as a bogus
+        // comment whose data is "[CDATA[...]]"; strip the markers and
+        // insert the content as text when the current node is foreign.
+        if let ns = currentForeignContentNamespace(),
+           data.hasPrefix("[CDATA["), data.hasSuffix("]]") {
+            let content = String(data.dropFirst("[CDATA[".count).dropLast(2))
+            appendChildToCurrent(.text(Text(content)))
+            return
+        }
         appendChildToCurrent(.comment(Comment(data)))
+    }
+
+    /// The foreign namespace of the current node, if it is inside SVG or
+    /// MathML content (§13.2.6.5), for the CDATA-as-text rule.
+    func currentForeignContentNamespace() -> Namespace? {
+        guard case .element(let current) = currentNode else { return nil }
+        switch current.namespace {
+        case .svg, .mathML: return current.namespace
+        default: return nil
+        }
     }
 
     mutating func insertText(_ text: String) {
