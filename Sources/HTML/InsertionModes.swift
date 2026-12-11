@@ -236,25 +236,32 @@ extension TreeBuilder {
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
     mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute]) {
-        // "A start tag whose tag name is p, li, dd, dt, h1-h6, or a few
-        // others closes an open p element" — the close-a-p-element rule.
-        if name == "p" || name == "li" || name == "dd" || name == "dt"
-            || name == "h1" || name == "h2" || name == "h3" || name == "h4"
-            || name == "h5" || name == "h6" {
+        // "A start tag whose tag name is ... closes a p element" — the
+        // close-a-p-element rule. The set is the block-level elements plus
+        // p, li, dd, dt, and the headings (§13.2.6.4.5).
+        if closesAP(name) {
             if currentNodeIsP() {
                 generateImpliedEndTags()
                 if popUntilP() { /* closed the p */ }
             }
-            if name == "p" {
-                // A start tag whose tag name is p: insert the p element.
-                insertHTMLElement(name, attrs)
-            } else {
-                // Close any open li/dd/dt first, then insert.
-                insertHTMLElement(name, attrs)
-            }
+            insertHTMLElement(name, attrs)
             return
         }
         insertStartTagInBody(name, attrs)
+    }
+
+    /// Whether a start tag closes an open p element (§13.2.6.4.5's
+    /// "a start tag whose tag name is ...").
+    func closesAP(_ name: String) -> Bool {
+        let closes: Set<String> = [
+            "address", "article", "aside", "blockquote", "center", "details",
+            "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure",
+            "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p",
+            "section", "summary", "ul",
+            "h1", "h2", "h3", "h4", "h5", "h6",
+            "pre", "listing", "form", "li", "dd", "dt",
+        ]
+        return closes.contains(name)
     }
 
     /// Whether the current node is a p element.
