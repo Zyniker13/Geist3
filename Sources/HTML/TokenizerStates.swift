@@ -1466,6 +1466,7 @@ extension Tokenizer {
         if c == "/" {
             scriptTempBuffer = ""
             state = .scriptDataDoubleEscapeEnd
+            emitText("/")
             return
         }
         state = .scriptDataDoubleEscaped
