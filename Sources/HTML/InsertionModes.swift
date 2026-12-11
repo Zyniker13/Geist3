@@ -484,6 +484,23 @@ extension TreeBuilder {
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
     mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute], selfClosing: Bool = false) {
+        // Foreign content (§13.2.6.5): when the current node is in the SVG
+        // or MathML namespace, an HTML breakout start tag pops the foreign
+        // elements until the current node is an HTML element or integration
+        // point, then the token is reconsumed in the in-body mode. This is
+        // checked first so the breakout happens before any in-body structural
+        // rule (close-a-p, foster parenting) sees the token.
+        if currentForeignNamespace() != nil, isHTMLBreakoutTag(name, attrs: attrs) {
+            recordTreeError("html-breakout-tag-in-foreign-content")
+            while let top = openElements.last {
+                if top.namespace == .html { break }
+                if isHTMLIntegrationPoint(top) { break }
+                if isMathMLTextIntegrationPoint(top) { break }
+                openElements.removeLast()
+            }
+            processInBodyStartTag(name, attrs, selfClosing: selfClosing)
+            return
+        }
         // An html start tag in the in-body mode (§13.2.6.4.5's "anything
         // else" path) is a parse error and is ignored: there is only ever
         // one html element in a document, and it is already on the stack.
@@ -902,6 +919,38 @@ extension TreeBuilder {
         default:
             return false
         }
+    }
+
+    /// Whether an element is a MathML text integration point (§13.2.6.5's
+    /// "MathML text integration point"): mi, mo, mn, ms, or mtext.
+    func isMathMLTextIntegrationPoint(_ element: Element) -> Bool {
+        guard element.namespace == .mathML else { return false }
+        switch element.localName {
+        case "mi", "mo", "mn", "ms", "mtext": return true
+        default: return false
+        }
+    }
+
+    /// Whether a start tag is an HTML breakout tag in foreign content
+    /// (§13.2.6.5's "a start tag whose tag name is one of ..." plus "a start
+    /// tag whose tag name is font, if the token has any attributes named
+    /// color, face, or size").
+    func isHTMLBreakoutTag(_ name: String, attrs: [Attribute]) -> Bool {
+        let breakout: Set<String> = [
+            "b", "big", "blockquote", "body", "br", "center", "code", "dd",
+            "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5",
+            "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta",
+            "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong",
+            "strike", "sub", "sup", "table", "tt", "u", "ul", "var",
+        ]
+        if breakout.contains(name) { return true }
+        if name == "font" {
+            let names: Set<String> = Set(attrs.map { $0.name })
+            if names.contains("color") || names.contains("face") || names.contains("size") {
+                return true
+            }
+        }
+        return false
     }
 
     /// Adjust a token's attributes for a foreign namespace (§13.2.6.5's
