@@ -173,6 +173,13 @@ extension Tokenizer {
             }
         case "=":
             state = .beforeAttributeValue
+        case "\"", "'", "<":
+            recordError("unexpected-character-in-attribute-name")
+            if currentAttribute != nil {
+                var an = currentAttribute!.name
+                an.append(c)
+                currentAttribute?.name = an
+            }
         default:
             if currentAttribute != nil {
                 var an = currentAttribute!.name
@@ -270,6 +277,13 @@ extension Tokenizer {
             state = .data
         case "&":
             appendCharacterReferenceToAttributeValue()
+        case "\"", "'", "<", "=", "`":
+            recordError("unexpected-character-in-unquoted-attribute-value")
+            if currentAttribute != nil {
+                var av = currentAttribute!.value
+                av.append(c)
+                currentAttribute?.value = av
+            }
         default:
             if currentAttribute != nil {
                 var av = currentAttribute!.value
