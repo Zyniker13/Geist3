@@ -247,6 +247,17 @@ extension TreeBuilder {
             insertHTMLElement(name, attrs)
             return
         }
+        // The rawtext elements in body (§13.2.6.4.5's "a start tag whose
+        // tag name is textarea"): insert, push, and switch to text mode.
+        if name == "textarea" || name == "title" {
+            let el = Element(namespace: .html, localName: name)
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            previousModeBeforeText = .inBody
+            insertionMode = .text
+            return
+        }
         insertStartTagInBody(name, attrs)
     }
 
