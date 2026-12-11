@@ -356,6 +356,20 @@ extension TreeBuilder {
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
     mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute]) {
+        // "A start tag whose tag name is one of rb, rtc, rp, rt"
+        // (§13.2.6.4.5): if the stack has a ruby element in scope, generate
+        // implied end tags; if the current node is not now a ruby element,
+        // this is a parse error; then insert the element.
+        if name == "rb" || name == "rtc" || name == "rp" || name == "rt" {
+            if hasInScope("ruby") {
+                generateImpliedEndTags()
+                if case .element(let current) = currentNode, current.localName != "ruby" {
+                    recordTreeError("unexpected-ruby-element-start-tag")
+                }
+            }
+            insertHTMLElement(name, attrs)
+            return
+        }
         // "A start tag whose tag name is button" (§13.2.6.4.5): if the
         // stack has a button element in scope, parse error, generate implied
         // end tags, and pop until a button has been popped; then insert.
@@ -500,11 +514,19 @@ extension TreeBuilder {
 
     /// Generate implied end tags (§13.2.6.2): pop formatting elements
     /// (simplified here to no-op for the basic cases).
-    mutating func generateImpliedEndTags() {
-        // Full implementation tracks the list of active formatting
-        // elements; for the structural cases, the common implied tags are
-        // p, li, dd, dt, and the heading elements, which the close rules
-        // above handle.
+    mutating func generateImpliedEndTags(except exception: String? = nil) {
+        // "Generate implied end tags" (§13.2.6.2): while the current node's
+        // tag name is one of the implied end tag elements (and not the
+        // exception), pop it. The set is dd, dt, li, optgroup, option, p,
+        // rb, rp, rt, rtc.
+        let implied: Set<String> = [
+            "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc",
+        ]
+        while let top = openElements.last,
+              implied.contains(top.localName),
+              top.localName != exception {
+            openElements.removeLast()
+        }
     }
 
     /// Whether an element is a special element (§13.2.6.2's "special"
