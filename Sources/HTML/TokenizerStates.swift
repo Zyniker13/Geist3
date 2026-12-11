@@ -27,6 +27,9 @@ extension Tokenizer {
             state = .processingInstructionOpen
         default:
             recordError("invalid-first-character-of-tag-name")
+            if c == "\u{00}" {
+                recordError("unexpected-null-character")
+            }
             // Invalid first character: emit "<" as text and reprocess the
             // character in data state. The character was already consumed
             // by this state, so append it directly instead of reconsuming.
@@ -530,6 +533,9 @@ extension Tokenizer {
                         systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
         default:
+            if c == "\u{00}" {
+                recordError("unexpected-null-character")
+            }
             if c.lowercased() == "p" {
                 if readKeyword("UBLIC") {
                     state = .afterDoctypePublicKeyword
@@ -712,6 +718,9 @@ extension Tokenizer {
                         systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
         default:
+            if c == "\u{00}" {
+                recordError("unexpected-null-character")
+            }
             recordError("missing-quote-before-doctype-system-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
