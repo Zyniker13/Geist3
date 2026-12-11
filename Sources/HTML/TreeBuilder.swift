@@ -17,6 +17,9 @@ struct TreeBuilder {
     var insertionMode: InsertionMode = .initial
     /// The insertion mode to return to after the text mode ends.
     var previousModeBeforeText: InsertionMode = .inHead
+    /// The list of active formatting elements (§13.2.6.3): the formatting
+    /// elements whose end tags may be implied, with markers.
+    var activeFormattingElements: [ActiveFormattingEntry] = []
     /// The parser pause and other flags are not needed here.
 
     init() {
@@ -89,4 +92,11 @@ enum InsertionMode: Equatable {
     case afterFrameset
     case afterAfterBody
     case afterAfterFrameset
+}
+
+/// An entry in the list of active formatting elements (§13.2.6.3): either
+/// a formatting element or a marker (the list's boundary).
+enum ActiveFormattingEntry {
+    case element(Element)
+    case marker
 }
