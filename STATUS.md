@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 638/1,792 cases (35.6%). Comments now render as html5lib does (`<!-- data -->`), which fixed many cases. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, svg/math namespaces, and implied head/body at EOF (2026-12-11).
-- **Next step:** foreign content (SVG/MathML adjustments and integration points), then the adoption agency's tree restructuring, then M4.
+- **Last done:** tree builder at 695/1,792 cases (38.8%). Foreign content elements get the SVG/MathML namespace with attribute adjustment, and attributes render on their own line as html5lib does. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, and implied head/body at EOF (2026-12-11).
+- **Next step:** the foreign content integration points and the remaining adjustment tables, then the adoption agency's tree restructuring, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
