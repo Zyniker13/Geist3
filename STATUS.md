@@ -1,7 +1,7 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 904/1,792 cases (50.5%); tests16 is 188/197 and tests19 is 27/103. plaintext now closes an open p (§13.2.6.4.5). noscript is an RCDATA element with scripting disabled, and noframes/noscript are rawtext elements in head. The script data double escape states, in-head unexpected end tags, foreign element rendering, and the template insertion mode stack are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Last done:** tree builder at 906/1,792 cases (50.6%); tests16 is 188/197 and tests19 is 28/103. Unexpected end tags in the before-head mode are now ignored rather than creating the head (§13.2.6.4.3). plaintext closes an open p. noscript is an RCDATA element with scripting disabled. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
 - **Next step:** the tests1 adoption/scope cases and the remaining foreign content fixtures, then M4.
 - **Blocked on:** nothing.
 
