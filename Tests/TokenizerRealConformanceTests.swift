@@ -108,12 +108,15 @@ struct TokenizerRealConformanceTests {
             case .doctype(let name, let pub, let sys, let correct):
                 return ["DOCTYPE", name ?? "<null>", pub ?? "<null>", sys ?? "<null>",
                         correct ? "True" : "False"]
-            case .startTag(let name, let attrs, _):
+            case .startTag(let name, let attrs, let selfClosing):
                 var out = ["StartTag", name]
                 // The test data always includes the attributes dict, even
-                // when empty ({}).
+                // when empty ({}), and a self-closing flag when true.
                 let parts = attrs.map { "\"\($0.name)\": \"\($0.value)\"" }
                 out.append("{" + parts.joined(separator: ", ") + "}")
+                if selfClosing {
+                    out.append("True")
+                }
                 return out
             case .endTag(let name):
                 return ["EndTag", name]

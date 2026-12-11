@@ -135,7 +135,9 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
-            currentAttribute = Attribute(name: String(c), value: "")
+            // Attribute names are lowercased (the spec's attribute name
+            // state lowercases ASCII upper alpha).
+            currentAttribute = Attribute(name: String(c).lowercased(), value: "")
             state = .attributeName
         }
     }
@@ -165,7 +167,7 @@ extension Tokenizer {
             if currentAttribute != nil {
                 var an = currentAttribute!.name
                 appendReplacingNUL(c, to: &an)
-                currentAttribute?.name = an
+                currentAttribute?.name = an.lowercased()
             }
         }
     }
