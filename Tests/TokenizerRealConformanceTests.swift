@@ -33,6 +33,8 @@ struct TokenizerRealConformanceTests {
         // show which states are missing.
         var byExpected = [String: Int]()
         var doctypeMismatches: [String] = []
+        var characterMismatches: [String] = []
+        var startTagMismatches: [String] = []
         for name in files {
             let url = dir.appendingPathComponent(name)
             let cases = try Harness.parseTokenizerTest(url)
@@ -44,12 +46,20 @@ struct TokenizerRealConformanceTests {
                     if first[0] == "DOCTYPE" && doctypeMismatches.count < 6 {
                         doctypeMismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
                     }
+                    if first[0] == "Character" && characterMismatches.count < 8 {
+                        characterMismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
+                    }
+                    if first[0] == "StartTag" && startTagMismatches.count < 8 {
+                        startTagMismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
+                    }
                 }
             }
         }
         let sorted = byExpected.sorted { $0.value > $1.value }
         print("failures by expected first token: \(sorted.prefix(10))")
         for m in doctypeMismatches { print("DOCTYPE-MISMATCH " + m) }
+        for m in characterMismatches { print("CHAR-MISMATCH " + m) }
+        for m in startTagMismatches { print("STARTTAG-MISMATCH " + m) }
         for m in mismatches { print(m) }
         // Not an assertion yet: this reports progress until M2 is done.
         #expect(total > 1000)

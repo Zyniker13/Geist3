@@ -207,6 +207,8 @@ extension Tokenizer {
             if let attr = currentAttribute { currentAttributes.append(attr) }
             currentAttribute = nil
             state = .afterAttributeValueQuoted
+        case "&":
+            appendCharacterReferenceToAttributeValue()
         default:
             if currentAttribute != nil {
                 var av = currentAttribute!.value
@@ -223,6 +225,8 @@ extension Tokenizer {
             if let attr = currentAttribute { currentAttributes.append(attr) }
             currentAttribute = nil
             state = .afterAttributeValueQuoted
+        case "&":
+            appendCharacterReferenceToAttributeValue()
         default:
             if currentAttribute != nil {
                 var av = currentAttribute!.value
@@ -244,12 +248,74 @@ extension Tokenizer {
             currentAttribute = nil
             emitTag()
             state = .data
+        case "&":
+            appendCharacterReferenceToAttributeValue()
         default:
             if currentAttribute != nil {
                 var av = currentAttribute!.value
                 appendReplacingNUL(c, to: &av)
                 currentAttribute?.value = av
             }
+        }
+    }
+
+    /// A character reference inside an attribute value: the "&" was
+    /// consumed; match a named or numeric reference and append its
+    /// characters to the current attribute's value.
+    mutating func appendCharacterReferenceToAttributeValue() {
+        if stream.current == "#" {
+            stream.consume()
+            appendNumericReferenceToAttributeValue()
+            return
+        }
+        if let (entry, consumed) = matchNamedReference() {
+            if currentAttribute != nil {
+                currentAttribute?.value.append(contentsOf: entry.characters)
+            }
+            stream.advance(by: consumed)
+            return
+        }
+        // No match: the "&" is literal.
+        if currentAttribute != nil {
+            currentAttribute?.value.append("&")
+        }
+    }
+
+    /// A numeric reference inside an attribute value.
+    mutating func appendNumericReferenceToAttributeValue() {
+        var hex = false
+        if let c = stream.current, c == "x" || c == "X" {
+            hex = true
+            stream.consume()
+        }
+        var value: UInt32 = 0
+        var digits = 0
+        while let c = stream.current {
+            let d: Int?
+            if hex {
+                d = c.hexDigitValue
+            } else {
+                d = c.wholeNumberValue.flatMap { $0 >= 0 && $0 <= 9 ? Int($0) : nil }
+            }
+            guard let d = d else { break }
+            if value > (UInt32.max - UInt32(d)) / (hex ? 16 : 10) {
+                value = UInt32.max
+            } else {
+                value = value * UInt32(hex ? 16 : 10) + UInt32(d)
+            }
+            digits += 1
+            stream.consume()
+        }
+        if stream.current == ";" { stream.consume() }
+        if digits == 0 {
+            if currentAttribute != nil {
+                currentAttribute?.value.append("#")
+                if hex { currentAttribute?.value.append("x") }
+            }
+            return
+        }
+        if currentAttribute != nil {
+            currentAttribute?.value.append(Character(NumericCharacterReferences.replacement(value)))
         }
     }
 
