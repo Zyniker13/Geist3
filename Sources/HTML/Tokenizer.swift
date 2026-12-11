@@ -158,6 +158,19 @@ struct Tokenizer {
             currentText.append("/")
         case .rcdataLessThanSign, .rawtextLessThanSign:
             currentText.append("<")
+        case .bogusComment, .comment, .commentStart, .commentStartDash,
+             .commentEnd, .commentEndDash:
+            // An unclosed comment: emit what was collected.
+            emitComment(currentComment)
+        case .doctype, .beforeDoctypeName, .doctypeName, .afterDoctypeName,
+             .beforeDoctypePublicIdentifier, .doctypePublicIdentifierDoubleQuoted,
+             .doctypePublicIdentifierSingleQuoted, .afterDoctypePublicIdentifier,
+             .betweenDoctypePublicAndSystemIdentifiers, .beforeDoctypeSystemIdentifier,
+             .doctypeSystemIdentifierDoubleQuoted, .doctypeSystemIdentifierSingleQuoted,
+             .afterDoctypeSystemIdentifier:
+            // An unclosed doctype: emit it as incorrect.
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
         default:
             break
         }

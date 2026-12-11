@@ -60,8 +60,9 @@ extension Tokenizer {
                 return
             }
         }
-        // Bogus comment: the character that triggered it starts the data.
-        currentComment = String(c)
+        // Bogus comment: set the state and let the next step process the
+        // character (it is still current, unconsumed).
+        currentComment = ""
         state = .bogusComment
     }
 
@@ -110,7 +111,9 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
-            currentTagName.append(c)
+            var tn = currentTagName
+            appendReplacingNUL(c, to: &tn)
+            currentTagName = tn
         }
     }
 
@@ -152,7 +155,11 @@ extension Tokenizer {
         case "=":
             state = .beforeAttributeValue
         default:
-            currentAttribute?.name.append(c)
+            if currentAttribute != nil {
+                var an = currentAttribute!.name
+                appendReplacingNUL(c, to: &an)
+                currentAttribute?.name = an
+            }
         }
     }
 
@@ -171,7 +178,11 @@ extension Tokenizer {
             state = .attributeValueUnquoted
             // Character references in unquoted values are handled by the
             // character reference states; for now the raw "&" goes in.
-            currentAttribute?.value.append(c)
+            if currentAttribute != nil {
+                var av = currentAttribute!.value
+                appendReplacingNUL(c, to: &av)
+                currentAttribute?.value = av
+            }
         case "'":
             currentAttribute?.value = ""
             state = .attributeValueSingleQuoted
@@ -197,7 +208,11 @@ extension Tokenizer {
             currentAttribute = nil
             state = .afterAttributeValueQuoted
         default:
-            currentAttribute?.value.append(c)
+            if currentAttribute != nil {
+                var av = currentAttribute!.value
+                appendReplacingNUL(c, to: &av)
+                currentAttribute?.value = av
+            }
         }
     }
 
@@ -209,7 +224,11 @@ extension Tokenizer {
             currentAttribute = nil
             state = .afterAttributeValueQuoted
         default:
-            currentAttribute?.value.append(c)
+            if currentAttribute != nil {
+                var av = currentAttribute!.value
+                appendReplacingNUL(c, to: &av)
+                currentAttribute?.value = av
+            }
         }
     }
 
@@ -226,7 +245,11 @@ extension Tokenizer {
             emitTag()
             state = .data
         default:
-            currentAttribute?.value.append(c)
+            if currentAttribute != nil {
+                var av = currentAttribute!.value
+                appendReplacingNUL(c, to: &av)
+                currentAttribute?.value = av
+            }
         }
     }
 
@@ -281,7 +304,9 @@ extension Tokenizer {
             doctypeCorrect = false
             // The character was already consumed: start the name with it.
             state = .doctypeName
-            doctypeName = String(c).lowercased()
+            var n = ""
+            appendReplacingNUL(c, to: &n)
+            doctypeName = n.lowercased()
         }
     }
 
@@ -299,7 +324,9 @@ extension Tokenizer {
         default:
             // The character was already consumed: start the name with it.
             state = .doctypeName
-            doctypeName = String(c).lowercased()
+            var n = ""
+            appendReplacingNUL(c, to: &n)
+            doctypeName = n.lowercased()
         }
     }
 
@@ -315,7 +342,9 @@ extension Tokenizer {
                         systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
         default:
-            doctypeName = (doctypeName ?? "") + String(c).lowercased()
+            var n = doctypeName ?? ""
+            appendReplacingNUL(c, to: &n)
+            doctypeName = n.lowercased()
         }
     }
 
@@ -396,7 +425,9 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ":
             doctypePublic = (doctypePublic ?? "") + " "
         default:
-            doctypePublic = (doctypePublic ?? "") + String(c)
+            var p = doctypePublic ?? ""
+            appendReplacingNUL(c, to: &p)
+            doctypePublic = p
         }
     }
 
@@ -408,7 +439,9 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ":
             doctypePublic = (doctypePublic ?? "") + " "
         default:
-            doctypePublic = (doctypePublic ?? "") + String(c)
+            var p = doctypePublic ?? ""
+            appendReplacingNUL(c, to: &p)
+            doctypePublic = p
         }
     }
 
@@ -494,7 +527,9 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ":
             doctypeSystem = (doctypeSystem ?? "") + " "
         default:
-            doctypeSystem = (doctypeSystem ?? "") + String(c)
+            var s = doctypeSystem ?? ""
+            appendReplacingNUL(c, to: &s)
+            doctypeSystem = s
         }
     }
 
@@ -506,7 +541,9 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ":
             doctypeSystem = (doctypeSystem ?? "") + " "
         default:
-            doctypeSystem = (doctypeSystem ?? "") + String(c)
+            var s = doctypeSystem ?? ""
+            appendReplacingNUL(c, to: &s)
+            doctypeSystem = s
         }
     }
 
@@ -631,8 +668,19 @@ extension Tokenizer {
     mutating func stepRcDataRawText(_ c: Character, rcdata: Bool) {
         stream.consume()
         if c == "&" && rcdata {
-            // Character reference in RCDATA: for now, keep the raw text
-            // (the character reference states come with the entity table).
+            // Character reference in RCDATA: the same named and numeric
+            // matching as the data state. The "&" is consumed; the next
+            // character decides.
+            if stream.current == "#" {
+                stream.consume()
+                stepNumericReferenceInText()
+                return
+            }
+            if let (entry, consumed) = matchNamedReference() {
+                currentText.append(contentsOf: entry.characters)
+                stream.advance(by: consumed)
+                return
+            }
             currentText.append(c)
             return
         }
@@ -641,6 +689,41 @@ extension Tokenizer {
             return
         }
         currentText.append(c)
+    }
+
+    /// A numeric reference inside RCDATA text: read the digits and append
+    /// the replacement, staying in the text state.
+    mutating func stepNumericReferenceInText() {
+        var hex = false
+        if let c = stream.current, c == "x" || c == "X" {
+            hex = true
+            stream.consume()
+        }
+        var value: UInt32 = 0
+        var digits = 0
+        while let c = stream.current {
+            let d: Int?
+            if hex {
+                d = c.hexDigitValue
+            } else {
+                d = c.wholeNumberValue.flatMap { $0 >= 0 && $0 <= 9 ? Int($0) : nil }
+            }
+            guard let d = d else { break }
+            if value > (UInt32.max - UInt32(d)) / (hex ? 16 : 10) {
+                value = UInt32.max
+            } else {
+                value = value * UInt32(hex ? 16 : 10) + UInt32(d)
+            }
+            digits += 1
+            stream.consume()
+        }
+        if stream.current == ";" { stream.consume() }
+        if digits == 0 {
+            currentText.append("#")
+            if hex { currentText.append("x") }
+            return
+        }
+        currentText.append(Character(NumericCharacterReferences.replacement(value)))
     }
 
     /// The RCDATA (§13.2.5.9) and RAWTEXT (§13.2.5.12) less-than sign
@@ -723,6 +806,17 @@ extension Tokenizer {
         ("a"..."z").contains(c) || ("A"..."Z").contains(c)
     }
 
+    /// Append `c` to `text`, replacing a NUL with U+FFFD (the spec's
+    /// unexpected-null-character parse error in comments, doctypes, tag
+    /// names, and attributes).
+    mutating func appendReplacingNUL(_ c: Character, to text: inout String) {
+        if c == "\u{00}" {
+            text.append("\u{FFFD}")
+        } else {
+            text.append(c)
+        }
+    }
+
     /// Emit the buffered "</name..." as text (the end tag was not
     /// appropriate), then append the current character and continue in
     /// the text state (§13.2.5.11's "anything else": emit "<", "/", the
@@ -747,7 +841,9 @@ extension Tokenizer {
             state = .data
             return
         }
-        currentComment.append(c)
+        var cc = currentComment
+        appendReplacingNUL(c, to: &cc)
+        currentComment = cc
     }
 
     // MARK: - Comment states (§13.2.5.12's comment, §13.2.5.78's friends)
@@ -788,7 +884,9 @@ extension Tokenizer {
             if c == "-" {
                 state = .commentEndDash
             } else {
-                currentComment.append(c)
+                var cc = currentComment
+                appendReplacingNUL(c, to: &cc)
+                currentComment = cc
             }
         case .commentEnd:
             // §13.2.5.51 comment end state.
@@ -801,8 +899,10 @@ extension Tokenizer {
                 currentComment.append("-")
                 state = .comment
             } else {
-                currentComment.append("-")
-                currentComment.append(c)
+                var cc = currentComment
+                cc.append("-")
+                appendReplacingNUL(c, to: &cc)
+                currentComment = cc
                 state = .comment
             }
         case .commentEndDash:
@@ -817,8 +917,10 @@ extension Tokenizer {
                 emitComment(currentComment)
                 state = .data
             } else {
-                currentComment.append("-")
-                currentComment.append(c)
+                var cc = currentComment
+                cc.append("-")
+                appendReplacingNUL(c, to: &cc)
+                currentComment = cc
                 state = .comment
             }
         default:
