@@ -309,14 +309,14 @@ struct Tokenizer {
              .beforeAttributeValue, .attributeValueDoubleQuoted,
              .attributeValueSingleQuoted, .attributeValueUnquoted,
              .afterAttributeValueQuoted, .selfClosingStartTag:
-            // An unclosed tag: eof-in-tag parse error, emit what was
-            // collected so far.
+            // An unclosed tag (§13.2.5's EOF): an eof-in-tag parse error;
+            // the incomplete tag is discarded (not emitted), and an
+            // end-of-file token is emitted.
             recordError("eof-in-tag")
-            if let attr = currentAttribute {
-                appendAttributeDroppingDuplicates(attr)
-                currentAttribute = nil
+            if case .tagName = state {
+                recordError("eof-in-tag-name")
             }
-            emitTag()
+            currentAttribute = nil
         case .bogusComment:
             // An unclosed bogus comment: emit it without an error (the
             // bogus comment state's EOF entry has no parse error).
