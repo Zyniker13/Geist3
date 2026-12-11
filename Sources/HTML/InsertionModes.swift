@@ -1137,6 +1137,33 @@ extension TreeBuilder {
         return boundaries.contains(element.localName)
     }
 
+    /// "An end tag whose tag name is one of h1-h6" (§13.2.6.4.5): if the
+    /// stack does not have a heading element in scope, parse error and
+    /// ignore. Otherwise, generate implied end tags; if the current node is
+    /// not a heading with the same tag name, parse error; then repeatedly pop
+    /// the current node until an element with the same tag name has been
+    /// popped.
+    mutating func headingEndTag(_ name: String) {
+        // Check that a heading element is in scope.
+        let hasHeadingInScope = openElements.contains {
+            isHeading($0.localName) && isInScope($0)
+        }
+        guard hasHeadingInScope else {
+            recordTreeError("unexpected-end-tag-after-implied-root")
+            return
+        }
+        generateImpliedEndTags()
+        if case .element(let current) = currentNode, !isHeading(current.localName)
+            || current.localName != name {
+            recordTreeError("unexpected-end-tag-heading-mismatch")
+        }
+        // Pop until an element with the same tag name has been popped.
+        while let top = openElements.last {
+            openElements.removeLast()
+            if top.localName == name { break }
+        }
+    }
+
     /// The topmost node lower in the stack than the given index that is a
     /// special element (§13.2.6.4.5's "furthestBlock").
     func furthestBlockElement(below index: Int) -> Element? {
@@ -1189,11 +1216,17 @@ extension TreeBuilder {
             closePElement()
         case "li", "dd", "dt":
             closeListItem(name)
+        case "h1", "h2", "h3", "h4", "h5", "h6":
+            // "An end tag whose tag name is one of h1-h6" (§13.2.6.4.5): if
+            // the stack does not have a heading element in scope, parse error
+            // and ignore. Otherwise, generate implied end tags; if the current
+            // node is not a heading with the same tag name, parse error; then
+            // pop until an element with the same tag name has been popped.
+            headingEndTag(name)
         case "div", "address", "article", "aside", "blockquote", "center",
              "details", "dialog", "dir", "dl", "fieldset", "figcaption",
              "figure", "footer", "header", "hgroup", "main", "menu", "nav",
-             "ol", "section", "summary", "ul",
-             "h1", "h2", "h3", "h4", "h5", "h6":
+             "ol", "section", "summary", "ul":
             // The block-level end tags close the element if in scope.
             if let index = openElements.lastIndex(where: { $0.localName == name }) {
                 openElements.removeLast(openElements.count - index)
