@@ -273,8 +273,8 @@ extension TreeBuilder {
             insertTextInBody(text)
         case .comment(let data):
             insertElementComment(data)
-        case .startTag(let name, let attrs, _):
-            processInBodyStartTag(name, attrs)
+        case .startTag(let name, let attrs, let selfClosing):
+            processInBodyStartTag(name, attrs, selfClosing: selfClosing)
         case .endTag(let name):
             handleEndTagInBody(name)
         case .doctype:
@@ -355,7 +355,7 @@ extension TreeBuilder {
 
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
-    mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute]) {
+    mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute], selfClosing: Bool = false) {
         // "A start tag whose tag name is one of rb, rtc, rp, rt"
         // (§13.2.6.4.5): if the stack has a ruby element in scope, generate
         // implied end tags; if the current node is not now a ruby element,
@@ -465,7 +465,15 @@ extension TreeBuilder {
             } else {
                 appendChildToCurrent(.element(el))
             }
-            openElements.append(el)
+            // A self-closing foreign element (§13.2.6.5's "if the token has
+            // its self-closing flag set"): pop it immediately so it does not
+            // establish foreign content for subsequent siblings.
+            if selfClosing {
+                // The element was just appended; pop it from the stack if it
+                // was pushed. It was not pushed here, so nothing to pop.
+            } else {
+                openElements.append(el)
+            }
             return
         }
         insertStartTagInBody(name, attrs)
