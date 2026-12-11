@@ -174,9 +174,13 @@ extension TreeBuilder {
             // "Any other end tag" in the in-head mode (§13.2.6.4.4): a parse
             // error; ignore the token (do not pop the head).
             recordTreeError("unexpected-end-tag-in-head")
-        case .startTag(let n, _, _) where n == "title" || n == "style" || n == "script" || n == "link":
+        case .startTag(let n, _, _) where n == "title" || n == "style" || n == "script" || n == "link" || n == "noframes" || n == "noscript":
             // A rawtext or foreign element: insert it, push it, and switch
             // to the text insertion mode so its content lands inside it.
+            // noframes and noscript (with scripting disabled, the
+            // conformance default) are rawtext/RCDATA elements in head
+            // (§13.2.6.4.4's "a start tag whose tag name is one of:
+            // noframes, style" and the noscript rule).
             let el = Element(namespace: .html, localName: n)
             if case .startTag(_, let attrs, _) = token { el.attributes = attrs }
             appendChildToCurrent(.element(el))
