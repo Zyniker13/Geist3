@@ -1223,10 +1223,14 @@ extension TreeBuilder {
             insertIntoTemplateContent(.element(el))
             if !isVoid(name) { openElements.append(el) }
         case .endTag(let name) where name == "template":
-            // Pop the template and return to the mode on the stack of
-            // template insertion modes (§13.2.6.4.11's "pop the current
-            // template insertion mode off the stack").
-            if let top = openElements.last, top.localName == "template" {
+            // Pop the template: pop the stack of open elements back to the
+            // template element (the content elements above it are popped
+            // first), then return to the mode on the stack of template
+            // insertion modes (§13.2.6.4.11).
+            while let top = openElements.last, top.localName != "template" {
+                openElements.removeLast()
+            }
+            if openElements.last?.localName == "template" {
                 openElements.removeLast()
             }
             if !templateInsertionModes.isEmpty {
