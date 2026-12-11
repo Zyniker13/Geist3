@@ -505,6 +505,46 @@ extension TreeBuilder {
             insertHTMLElement(name, attrs)
             return
         }
+        // "A start tag whose tag name is option" (§13.2.6.4.5): if the stack
+        // has a select element in scope, generate implied end tags except for
+        // optgroup elements; if the stack has an option element in scope this
+        // is a parse error; otherwise, if the current node is an option
+        // element, pop it; reconstruct the active formatting elements; insert.
+        if name == "option" {
+            if hasInScope("select") {
+                generateImpliedEndTags(except: "optgroup")
+                if hasInScope("option") {
+                    recordTreeError("unexpected-option-start-tag")
+                } else if case .element(let current) = currentNode, current.localName == "option" {
+                    openElements.removeLast()
+                }
+                reconstructActiveFormattingElements()
+                insertHTMLElement(name, attrs)
+            } else {
+                insertHTMLElement(name, attrs)
+            }
+            return
+        }
+        // "A start tag whose tag name is optgroup" (§13.2.6.4.5): if the stack
+        // has a select element in scope, generate implied end tags; if the
+        // stack has an option or optgroup element in scope this is a parse
+        // error; otherwise, if the current node is an option element, pop it;
+        // reconstruct the active formatting elements; insert.
+        if name == "optgroup" {
+            if hasInScope("select") {
+                generateImpliedEndTags()
+                if hasInScope("option") || hasInScope("optgroup") {
+                    recordTreeError("unexpected-optgroup-start-tag")
+                } else if case .element(let current) = currentNode, current.localName == "option" {
+                    openElements.removeLast()
+                }
+                reconstructActiveFormattingElements()
+                insertHTMLElement(name, attrs)
+            } else {
+                insertHTMLElement(name, attrs)
+            }
+            return
+        }
         // "A start tag whose tag name is button" (§13.2.6.4.5): if the
         // stack has a button element in scope, parse error, generate implied
         // end tags, and pop until a button has been popped; then insert.
