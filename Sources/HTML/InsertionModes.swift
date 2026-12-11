@@ -238,6 +238,10 @@ extension TreeBuilder {
         switch token {
         case .comment(let data):
             insertElementComment(data)
+        case .endTag:
+            // "Any other end tag" in the after-head mode (§13.2.6.4.5): a
+            // parse error; ignore the token (do not create the body).
+            recordTreeError("unexpected-end-tag-after-head")
         case .startTag(let n, _, _) where n == "body":
             appendHeadToOpenElements()
             let body = Element(namespace: .html, localName: "body")
