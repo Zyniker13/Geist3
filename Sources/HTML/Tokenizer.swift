@@ -515,6 +515,10 @@ struct Tokenizer {
         case "&":
             flushText()
             state = .characterReferenceInData
+        case "\u{00}":
+            // The data state keeps a NUL but reports the parse error.
+            recordError("unexpected-null-character")
+            currentText.append(c)
         default:
             currentText.append(c)
         }
