@@ -143,6 +143,10 @@ extension TreeBuilder {
         switch token {
         case .comment(let data):
             insertElementComment(data)
+        case .endTag:
+            // "Any other end tag" in the before-head mode (§13.2.6.4.3): a
+            // parse error; ignore the token (do not create the head).
+            recordTreeError("unexpected-end-tag-before-head")
         case .startTag(let n, _, _) where n == "html":
             processInBody(token)
         case .startTag(let n, _, _) where n == "head":
