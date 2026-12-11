@@ -156,6 +156,10 @@ struct Tokenizer {
     /// The end tag name buffered during the script data end tag name
     /// states.
     var scriptEndTagName: String = ""
+    /// The name matched by the last `matchNamedReference` call, and its
+    /// length, for the attribute rule's semicolon check.
+    var namedReferenceName: String = ""
+    var namedReferenceNameLength: Int = 0
 
     init(_ string: String) {
         stream = InputStream(string)

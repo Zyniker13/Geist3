@@ -270,7 +270,10 @@ extension Tokenizer {
 
     /// A character reference inside an attribute value: the "&" was
     /// consumed; match a named or numeric reference and append its
-    /// characters to the current attribute's value.
+    /// characters to the current attribute's value. In an attribute, a
+    /// semicolon-less named reference followed by "=" or an alphanumeric
+    /// is NOT applied (the spec's "consumed as part of an attribute"
+    /// rule): the "&" and name are kept as literal text.
     mutating func appendCharacterReferenceToAttributeValue() {
         if stream.current == "#" {
             stream.consume()
@@ -278,6 +281,25 @@ extension Tokenizer {
             return
         }
         if let (entry, consumed) = matchNamedReference() {
+            // The attribute rule: if the match had no semicolon and the
+            // next character is "=" or an ASCII alphanumeric, do not apply
+            // the reference.
+            let hadSemicolon = stream.peek(namedReferenceNameLength) == ";"
+            if !hadSemicolon {
+                if let next = stream.peek(namedReferenceNameLength),
+                   next == "=" || (next.isASCII && (next.isLetter || next.isNumber)) {
+                    // The reference is not applied: the "&" and the name
+                    // are flushed as literal text. The "&" was already
+                    // consumed by the caller, so advance past just the
+                    // name.
+                    if currentAttribute != nil {
+                        currentAttribute?.value.append("&")
+                        currentAttribute?.value.append(namedReferenceName)
+                    }
+                    stream.advance(by: namedReferenceNameLength)
+                    return
+                }
+            }
             if currentAttribute != nil {
                 currentAttribute?.value.append(contentsOf: entry.characters)
             }
@@ -693,6 +715,9 @@ extension Tokenizer {
             i += 1
         }
         if name.isEmpty { return nil }
+        // Record the name and its length for the attribute rule.
+        namedReferenceName = name
+        namedReferenceNameLength = i
         // Try with the semicolon first (only when the input actually has
         // one at this position), then without (the legacy rule).
         if stream.peek(i) == ";" {
