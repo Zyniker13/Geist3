@@ -1464,6 +1464,9 @@ extension Tokenizer {
         case "<":
             state = .scriptDataDoubleEscapedLessThanSign
             emitText("<")
+        case "\u{00}":
+            recordError("unexpected-null-character")
+            emitText("\u{FFFD}")
         case ">":
             // The double escaped dash dash state closes the comment-like
             // sequence on ">" and returns to the script data state
