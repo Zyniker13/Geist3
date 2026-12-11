@@ -11,7 +11,7 @@
 - Tokenizer: 6,713/6,824 token cases (98.4%) and 6,756/6,824 error-code cases (99.0%) match html5lib. Every §13.2.5 state family is implemented. The remaining error gaps are a granular tail of deep edge cases.
 - Serializer: 0 of ~190 cases pass (listed until M5).
 - Encoding: 67 of 82 cases pass through the sniffer.
-- Tree construction: 384 of 1,792 cases match (21.4%); the builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, void elements, the in-body structural rules, and implied head/body at EOF.
+- Tree construction: 414 of 1,792 cases match (23.1%); blocks.dat is 48/48. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, void elements, the in-body structural rules including the full close-a-p-element set, and implied head/body at EOF.
 
 ## Needs the Maintainer
 
