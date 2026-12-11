@@ -170,6 +170,10 @@ extension TreeBuilder {
         case .endTag(name: "head"):
             openElements.removeLast()
             insertionMode = .afterHead
+        case .endTag:
+            // "Any other end tag" in the in-head mode (§13.2.6.4.4): a parse
+            // error; ignore the token (do not pop the head).
+            recordTreeError("unexpected-end-tag-in-head")
         case .startTag(let n, _, _) where n == "title" || n == "style" || n == "script" || n == "link":
             // A rawtext or foreign element: insert it, push it, and switch
             // to the text insertion mode so its content lands inside it.
