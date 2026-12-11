@@ -849,7 +849,11 @@ extension TreeBuilder {
         // element is inserted in the foreign namespace with its attributes
         // adjusted (§13.2.6.5's "insert a foreign element").
         if let currentNS = currentForeignNamespace() {
-            let el = Element(namespace: currentNS, localName: name)
+            // The SVG tag-name adjustment (§13.2.6.5): the tokenizer
+            // lowercases tag names, so restore the camelCase SVG element
+            // names (foreignObject, clipPath, feBlend, and the others).
+            let elementName = currentNS == .svg ? adjustSVGElementName(name) : name
+            let el = Element(namespace: currentNS, localName: elementName)
             el.attributes = adjustForeignAttributes(attrs, namespace: currentNS)
             appendChildToCurrent(.element(el))
             if !isVoid(name) { openElements.append(el) }
@@ -1046,6 +1050,56 @@ extension TreeBuilder {
         "zoomandpan": "zoomAndPan",
     ]
 
+    /// The SVG tag-name adjustment table (§13.2.6.5's "any other start tag"
+    /// in foreign content): the lowercase tag name maps to the correct
+    /// camelCase SVG element name.
+    static let svgElementAdjustments: [String: String] = [
+        "altglyph": "altGlyph",
+        "altglyphdef": "altGlyphDef",
+        "altglyphitem": "altGlyphItem",
+        "animatecolor": "animateColor",
+        "animatemotion": "animateMotion",
+        "animatetransform": "animateTransform",
+        "clippath": "clipPath",
+        "feblend": "feBlend",
+        "fecolormatrix": "feColorMatrix",
+        "fecomponenttransfer": "feComponentTransfer",
+        "fecomposite": "feComposite",
+        "feconvolvematrix": "feConvolveMatrix",
+        "fediffuselighting": "feDiffuseLighting",
+        "fedisplacementmap": "feDisplacementMap",
+        "fedistantlight": "feDistantLight",
+        "fedropshadow": "feDropShadow",
+        "feflood": "feFlood",
+        "fefunca": "feFuncA",
+        "fefuncb": "feFuncB",
+        "fefuncg": "feFuncG",
+        "fefuncr": "feFuncR",
+        "fegaussianblur": "feGaussianBlur",
+        "feimage": "feImage",
+        "femerge": "feMerge",
+        "femergenode": "feMergeNode",
+        "femorphology": "feMorphology",
+        "feoffset": "feOffset",
+        "fepointlight": "fePointLight",
+        "fespecularlighting": "feSpecularLighting",
+        "fespotlight": "feSpotLight",
+        "fetile": "feTile",
+        "feturbulence": "feTurbulence",
+        "foreignobject": "foreignObject",
+        "glyphref": "glyphRef",
+        "lineargradient": "linearGradient",
+        "radialgradient": "radialGradient",
+        "textpath": "textPath",
+    ]
+
+    /// Adjust an SVG element's tag name using the SVG tag-name adjustment
+    /// table (§13.2.6.5). The tokenizer lowercases tag names, so this
+    /// restores the correct camelCase SVG element names.
+    func adjustSVGElementName(_ name: String) -> String {
+        Self.svgElementAdjustments[name] ?? name
+    }
+
     // MARK: - The adoption agency algorithm (§13.2.6.4.5's "an end tag
     // whose tag name is ...", the formatting elements)
 
@@ -1070,7 +1124,11 @@ extension TreeBuilder {
         // element is inserted in the foreign namespace with its attributes
         // adjusted, even when it is a formatting element.
         if let currentNS = currentForeignNamespace() {
-            let el = Element(namespace: currentNS, localName: name)
+            // The SVG tag-name adjustment (§13.2.6.5): the tokenizer
+            // lowercases tag names, so restore the camelCase SVG element
+            // names (foreignObject, clipPath, feBlend, and the others).
+            let elementName = currentNS == .svg ? adjustSVGElementName(name) : name
+            let el = Element(namespace: currentNS, localName: elementName)
             el.attributes = adjustForeignAttributes(attrs, namespace: currentNS)
             appendChildToCurrent(.element(el))
             if !isVoid(name) { openElements.append(el) }
