@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 927/1,792 cases (51.7%); tests19 is 33/103. A self-closing svg/math element no longer establishes foreign content for subsequent siblings (§13.2.6.5). "Reconstruct the active formatting elements" is implemented per §13.2.6.4.2, hasInScope uses the scope boundaries, and the ruby elements generate implied end tags. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the after-body comment placement, the heading/list end-tag cases, and the deep adoption agency cases, then M4.
+- **Last done:** tree builder at 927/1,792 cases (51.7%); tests19 is 33/103. The after-body and after-after-body insertion modes are now explicit (§13.2.6.4.6, §13.2.6.4.8). A self-closing svg/math element no longer establishes foreign content. "Reconstruct the active formatting elements" is implemented per §13.2.6.4.2, hasInScope uses the scope boundaries, and the ruby elements generate implied end tags. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the after-body comment placement under html, the heading/list end-tag cases, and the deep adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
