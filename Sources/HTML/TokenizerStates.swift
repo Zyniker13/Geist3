@@ -145,6 +145,13 @@ extension Tokenizer {
         case ">":
             emitTag()
             state = .data
+        case "=":
+            recordError("unexpected-equals-sign-before-attribute-name")
+            // Start a new attribute whose name is the "=" character (the
+            // spec sets the name to the current input character); the
+            // attribute name state continues with the next character.
+            currentAttribute = Attribute(name: "=", value: "")
+            state = .attributeName
         default:
             // Start a new attribute with an empty name and value, then
             // reconsume the character in the attribute name state (the
