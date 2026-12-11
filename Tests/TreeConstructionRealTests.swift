@@ -39,7 +39,9 @@ struct TreeConstructionRealConformanceTests {
     }
 
     private func renderNode(_ node: Node, depth: Int, into lines: inout [String]) {
-        let indent = String(repeating: "|   ", count: depth)
+        // The test format prefixes every line with "| " and indents each
+        // level by two more spaces: "| <html>", "|   <head>", "|     <p>".
+        let indent = "|" + String(repeating: " ", count: 1 + 2 * depth)
         switch node {
         case .document(let doc):
             for child in doc.children { renderNode(child, depth: 0, into: &lines) }

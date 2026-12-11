@@ -141,11 +141,14 @@ public enum Harness {
         // The data's final newline is removed per the format.
         var data = dataLines.joined(separator: "\n")
         if data.hasSuffix("\n") { data.removeLast() }
+        // The document's final newline is removed, like the data's.
+        var document = documentLines.joined(separator: "\n")
+        if document.hasSuffix("\n") { document.removeLast() }
         return TreeConstructionCase(
             data: data, errorCount: errorCount, newErrorCount: newErrorCount,
             isFragment: isFragment, fragmentContext: fragmentContext,
             scriptOff: scriptOff, scriptOn: scriptOn,
-            document: documentLines.joined(separator: "\n"))
+            document: document)
     }
 
     /// A serializer .test case (§13.3's tests).

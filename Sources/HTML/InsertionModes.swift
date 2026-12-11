@@ -131,7 +131,12 @@ extension TreeBuilder {
             openElements.append(frameset)
             insertionMode = .inFrameset
         default:
+            // The after-head mode's "anything else": insert a body element
+            // and reconsume in the in-body mode.
             appendHeadToOpenElements()
+            let body = Element(namespace: .html, localName: "body")
+            appendChildToCurrent(.element(body))
+            openElements.append(body)
             insertionMode = .inBody
             processInBody(token)
         }
@@ -145,7 +150,7 @@ extension TreeBuilder {
         case .comment(let data):
             insertElementComment(data)
         case .startTag(let name, let attrs, _):
-            insertStartTagInBody(name, attrs)
+            processInBodyStartTag(name, attrs)
         case .endTag(let name):
             handleEndTagInBody(name)
         case .doctype:
@@ -153,6 +158,89 @@ extension TreeBuilder {
         default:
             break
         }
+    }
+
+    /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
+    /// tag name is ..."). The structural rules close open elements first.
+    mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute]) {
+        // "A start tag whose tag name is p, li, dd, dt, h1-h6, or a few
+        // others closes an open p element" — the close-a-p-element rule.
+        if name == "p" || name == "li" || name == "dd" || name == "dt"
+            || name == "h1" || name == "h2" || name == "h3" || name == "h4"
+            || name == "h5" || name == "h6" {
+            if currentNodeIsP() {
+                generateImpliedEndTags()
+                if popUntilP() { /* closed the p */ }
+            }
+            if name == "p" {
+                // A start tag whose tag name is p: insert the p element.
+                insertHTMLElement(name, attrs)
+            } else {
+                // Close any open li/dd/dt first, then insert.
+                insertHTMLElement(name, attrs)
+            }
+            return
+        }
+        insertStartTagInBody(name, attrs)
+    }
+
+    /// Whether the current node is a p element.
+    func currentNodeIsP() -> Bool {
+        if case .element(let e) = currentNode, e.localName == "p" { return true }
+        return false
+    }
+
+    /// Pop elements until a p element is popped (§13.2.6.2's "pop the
+    /// current node off the stack of open elements"). Returns whether a p
+    /// was popped.
+    mutating func popUntilP() -> Bool {
+        while let top = openElements.last {
+            if top.localName == "p" {
+                openElements.removeLast()
+                return true
+            }
+            if isSpecial(top) { return false }
+            openElements.removeLast()
+        }
+        return false
+    }
+
+    /// Generate implied end tags (§13.2.6.2): pop formatting elements
+    /// (simplified here to no-op for the basic cases).
+    mutating func generateImpliedEndTags() {
+        // Full implementation tracks the list of active formatting
+        // elements; for the structural cases, the common implied tags are
+        // p, li, dd, dt, and the heading elements, which the close rules
+        // above handle.
+    }
+
+    /// Whether an element is a special element (§13.2.6.2's "special"
+    /// category), used by the close rules.
+    func isSpecial(_ element: Element) -> Bool {
+        let special: Set<String> = [
+            "address", "applet", "area", "article", "aside", "base",
+            "basefont", "bgsound", "blockquote", "body", "button",
+            "caption", "center", "col", "colgroup", "dd", "details",
+            "dialog", "dir", "div", "dl", "dt", "embed", "fieldset",
+            "figcaption", "figure", "footer", "form", "frame", "frameset",
+            "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "html",
+            "iframe", "img", "input", "keygen", "li", "link", "listing",
+            "main", "marquee", "menu", "meta", "nav", "noembed", "noframes",
+            "noscript", "object", "ol", "p", "param", "plaintext", "pre",
+            "script", "search", "section", "select", "source", "style",
+            "summary", "table", "tbody", "td", "template", "textarea",
+            "tfoot", "th", "thead", "title", "tr", "track", "ul", "xmp",
+        ]
+        return special.contains(element.localName)
+    }
+
+    /// Insert an HTML element (§13.2.6.2's "insert an HTML element") and
+    /// push it onto the stack of open elements.
+    mutating func insertHTMLElement(_ name: String, _ attrs: [Attribute]) {
+        let el = Element(namespace: .html, localName: name)
+        el.attributes = attrs
+        appendChildToCurrent(.element(el))
+        openElements.append(el)
     }
 
     // MARK: - Helpers
