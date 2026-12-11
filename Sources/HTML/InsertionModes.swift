@@ -31,6 +31,8 @@ extension TreeBuilder {
             processInRow(token)
         case .inCell:
             processInCell(token)
+        case .inTemplate:
+            processInTemplate(token)
         default:
             // Modes not yet implemented: insert the token at the current
             // node so the tree makes progress.
@@ -280,6 +282,18 @@ extension TreeBuilder {
         // reconstruct the active formatting elements, insert, and track it.
         if isFormattingElement(name) {
             insertFormattingElement(name, attrs)
+            return
+        }
+        // "A start tag whose tag name is template" (§13.2.6.4.5): insert the
+        // template with a content fragment and switch to the in-template
+        // mode (§13.2.6.4.11).
+        if name == "template" {
+            let el = Element(namespace: .html, localName: "template")
+            el.attributes = attrs
+            el.content = DocumentFragment()
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            insertionMode = .inTemplate
             return
         }
         insertStartTagInBody(name, attrs)
@@ -910,6 +924,56 @@ extension TreeBuilder {
         default:
             insertionMode = .inRow
             processInRow(token)
+        }
+    }
+
+    // MARK: - The template insertion mode (§13.2.6.4.11)
+
+    /// The in-template insertion mode (§13.2.6.4.11): tokens are processed
+    /// as if the insertion mode were the mode before the template was
+    /// entered, but the children land in the template's content fragment.
+    /// The simplified path inserts character and element tokens into the
+    /// content fragment and pops the template on its end tag.
+    mutating func processInTemplate(_ token: Token) {
+        switch token {
+        case .character(let text):
+            insertIntoTemplateContent(.text(Text(text)))
+        case .comment(let data):
+            insertIntoTemplateContent(.comment(Comment(data)))
+        case .startTag(let name, let attrs, _):
+            if name == "template" {
+                // A nested template: insert it with its own content.
+                let el = Element(namespace: .html, localName: "template")
+                el.attributes = attrs
+                el.content = DocumentFragment()
+                insertIntoTemplateContent(.element(el))
+                openElements.append(el)
+                insertionMode = .inTemplate
+                return
+            }
+            let el = Element(namespace: .html, localName: name)
+            el.attributes = attrs
+            insertIntoTemplateContent(.element(el))
+            if !isVoid(name) { openElements.append(el) }
+        case .endTag(let name) where name == "template":
+            // Pop the template and return to the previous mode.
+            if let top = openElements.last, top.localName == "template" {
+                openElements.removeLast()
+            }
+            insertionMode = .inBody
+        default:
+            break
+        }
+    }
+
+    /// Insert a node into the current template's content fragment
+    /// (§13.2.6.4.11's "insert a node" into the template's content).
+    mutating func insertIntoTemplateContent(_ node: Node) {
+        if case .element(let top) = currentNode, top.localName == "template",
+           let content = top.content {
+            content.children.append(node)
+        } else {
+            appendChildToCurrent(node)
         }
     }
 

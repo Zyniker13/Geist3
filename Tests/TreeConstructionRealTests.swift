@@ -66,11 +66,18 @@ struct TreeConstructionRealConformanceTests {
             var attrs = ""
             for a in el.attributes { attrs += " \(a.name)=\"\(a.value)\"" }
             lines.append("\(indent)<\(el.localName)\(attrs)>")
+            // A template's children live in its content fragment.
+            if let content = el.content {
+                renderNode(.documentFragment(content), depth: depth + 1, into: &lines)
+            }
             for child in el.children { renderNode(child, depth: depth + 1, into: &lines) }
         case .text(let t):
             lines.append("\(indent)\"\(t.data)\"")
         case .comment(let c):
             lines.append("\(indent)<--\(c.data)-->")
+        case .documentFragment(let fragment):
+            lines.append("\(indent)content")
+            for child in fragment.children { renderNode(child, depth: depth + 1, into: &lines) }
         }
     }
 

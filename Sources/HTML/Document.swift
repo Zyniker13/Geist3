@@ -20,6 +20,19 @@ public indirect enum Node: Sendable {
     case element(Element)
     case text(Text)
     case comment(Comment)
+    /// A template's content fragment (§13.2.6.4.11): the template element's
+    /// children live in a DocumentFragment reachable as the template's
+    /// `content`.
+    case documentFragment(DocumentFragment)
+}
+
+/// A document fragment: a light container for nodes, used as a template's
+/// `content` (§13.2.6.4.11's "the template's content").
+public final class DocumentFragment: @unchecked Sendable {
+    /// The fragment's children.
+    public var children: [Node] = []
+
+    public init() {}
 }
 
 /// The root of a parsed document.
@@ -67,6 +80,9 @@ public final class Element: @unchecked Sendable {
     public var attributes: [Attribute] = []
     public var parent: Node?
     public var children: [Node] = []
+    /// A template element's content fragment (§13.2.6.4.11); nil for every
+    /// other element.
+    public var content: DocumentFragment?
 
     public init(namespace: Namespace, localName: String) {
         self.namespace = namespace

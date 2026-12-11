@@ -52,7 +52,7 @@ struct TreeBuilder {
         case .documentType(let doctype):
             // The doctype is inserted at the document level.
             document.children.insert(Node.documentType(doctype), at: 0)
-        case .document:
+        case .document, .documentFragment:
             break
         }
     }
@@ -87,6 +87,7 @@ enum InsertionMode: Equatable {
     case inCell
     case inSelect
     case inSelectInTable
+    case inTemplate
     case afterBody
     case inFrameset
     case afterFrameset
