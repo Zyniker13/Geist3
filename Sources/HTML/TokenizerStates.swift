@@ -359,14 +359,12 @@ extension Tokenizer {
             state = .data
         default:
             if c.lowercased() == "p" {
-                stream.consume()
                 if readKeyword("UBLIC") {
                     state = .beforeDoctypePublicIdentifier
                     return
                 }
             }
             if c.lowercased() == "s" {
-                stream.consume()
                 if readKeyword("YSTEM") {
                     state = .beforeDoctypeSystemIdentifier
                     return

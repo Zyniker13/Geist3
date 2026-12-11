@@ -29,6 +29,27 @@ struct TokenizerRealConformanceTests {
         }
 
         print("tokenizer: \(matched)/\(total) cases match html5lib")
+        // Break the failures down by the first token type expected, to
+        // show which states are missing.
+        var byExpected = [String: Int]()
+        var doctypeMismatches: [String] = []
+        for name in files {
+            let url = dir.appendingPathComponent(name)
+            let cases = try Harness.parseTokenizerTest(url)
+            for c in cases {
+                let actual = tokenizeToStrings(c.input, initialState: c.initialStates?.first)
+                let expected = expectedTokens(c)
+                if actual != expected, let first = expected.first {
+                    byExpected[first[0], default: 0] += 1
+                    if first[0] == "DOCTYPE" && doctypeMismatches.count < 6 {
+                        doctypeMismatches.append("\(name): \(c.description)\n  input: \(c.input.prefix(50))\n  expected: \(expected)\n  actual:   \(actual)")
+                    }
+                }
+            }
+        }
+        let sorted = byExpected.sorted { $0.value > $1.value }
+        print("failures by expected first token: \(sorted.prefix(10))")
+        for m in doctypeMismatches { print("DOCTYPE-MISMATCH " + m) }
         for m in mismatches { print(m) }
         // Not an assertion yet: this reports progress until M2 is done.
         #expect(total > 1000)
@@ -52,7 +73,7 @@ struct TokenizerRealConformanceTests {
             case .character(let s):
                 return ["Character", s]
             case .doctype(let name, let pub, let sys, let correct):
-                return ["DOCTYPE", name ?? "null", pub ?? "null", sys ?? "null",
+                return ["DOCTYPE", name ?? "<null>", pub ?? "<null>", sys ?? "<null>",
                         correct ? "True" : "False"]
             case .startTag(let name, let attrs, _):
                 var out = ["StartTag", name]
@@ -73,7 +94,7 @@ struct TokenizerRealConformanceTests {
         c.output.map { token in
             token.map { field -> String in
                 if let s = field as? String { return s }
-                if field == nil { return "null" }
+                if field == nil { return "<null>" }
                 if let b = field as? Bool { return b ? "True" : "False" }
                 return String(describing: field!)
             }
