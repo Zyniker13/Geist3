@@ -11,6 +11,8 @@ struct TokenizerErrorConformanceTests {
 
         var total = 0
         var matched = 0
+        var missingCodes: [String: Int] = [:]
+        var extraCodes: [String: Int] = [:]
         for name in files {
             let url = dir.appendingPathComponent(name)
             let cases = try Harness.parseTokenizerTest(url)
@@ -22,10 +24,19 @@ struct TokenizerErrorConformanceTests {
                 let expectedCodes = (c.errors ?? []).map { $0["code"] as? String ?? "" }.sorted()
                 if actualCodes == expectedCodes {
                     matched += 1
+                } else {
+                    for code in expectedCodes where !actualCodes.contains(code) {
+                        missingCodes[code, default: 0] += 1
+                    }
+                    for code in actualCodes where !expectedCodes.contains(code) {
+                        extraCodes[code, default: 0] += 1
+                    }
                 }
             }
         }
         print("tokenizer errors: \(matched)/\(total) cases have matching error codes")
+        print("most-missing codes: \(missingCodes.sorted { $0.value > $1.value }.prefix(12))")
+        print("most-extra codes: \(extraCodes.sorted { $0.value > $1.value }.prefix(12))")
         #expect(total > 1000)
     }
 }

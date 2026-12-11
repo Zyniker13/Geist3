@@ -90,6 +90,8 @@ enum TokenizerState: Equatable {
     case beforeDoctypeName
     case doctypeName
     case afterDoctypeName
+    case afterDoctypePublicKeyword
+    case afterDoctypeSystemKeyword
     case beforeDoctypePublicIdentifier
     case doctypePublicIdentifierDoubleQuoted
     case doctypePublicIdentifierSingleQuoted
@@ -258,7 +260,11 @@ struct Tokenizer {
                 currentAttribute = nil
             }
             emitTag()
-        case .bogusComment, .comment, .commentStart, .commentStartDash,
+        case .bogusComment:
+            // An unclosed bogus comment: emit it without an error (the
+            // bogus comment state's EOF entry has no parse error).
+            emitComment(currentComment)
+        case .comment, .commentStart, .commentStartDash,
              .commentEnd, .commentEndDash, .commentEndBang:
             // An unclosed comment: eof-in-comment parse error, emit what
             // was collected.
@@ -333,6 +339,10 @@ struct Tokenizer {
             stepDoctypeName(c)
         case .afterDoctypeName:
             stepAfterDoctypeName(c)
+        case .afterDoctypePublicKeyword:
+            stepAfterDoctypePublicKeyword(c)
+        case .afterDoctypeSystemKeyword:
+            stepAfterDoctypeSystemKeyword(c)
         case .beforeDoctypePublicIdentifier:
             stepBeforeDoctypePublicIdentifier(c)
         case .doctypePublicIdentifierDoubleQuoted:
