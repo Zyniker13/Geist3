@@ -371,9 +371,71 @@ extension TreeBuilder {
     }
 
     mutating func handleEndTagInBody(_ name: String) {
-        // Pop up the stack to the element with this name, if present.
-        if let index = openElements.lastIndex(where: { $0.localName == name }) {
-            openElements.removeLast(openElements.count - index)
+        switch name {
+        case "body":
+            // "An end tag whose tag name is body": switch to after-body.
+            insertionMode = .afterBody
+        case "html":
+            // "An end tag whose tag name is html": reconsume in after-body.
+            insertionMode = .afterBody
+        case "p":
+            // "An end tag whose tag name is p": if there is no p element
+            // in button scope, insert an empty p element, then close it.
+            if !hasPInButtonScope() {
+                insertHTMLElement("p", [])
+            }
+            closePElement()
+        case "li", "dd", "dt":
+            closeListItem(name)
+        case "div", "address", "article", "aside", "blockquote", "center",
+             "details", "dialog", "dir", "dl", "fieldset", "figcaption",
+             "figure", "footer", "header", "hgroup", "main", "menu", "nav",
+             "ol", "section", "summary", "ul",
+             "h1", "h2", "h3", "h4", "h5", "h6":
+            // The block-level end tags close the element if in scope.
+            if let index = openElements.lastIndex(where: { $0.localName == name }) {
+                openElements.removeLast(openElements.count - index)
+            }
+        default:
+            // "Any other end tag": pop up the stack to the element with
+            // this name, if present.
+            if let index = openElements.lastIndex(where: { $0.localName == name }) {
+                openElements.removeLast(openElements.count - index)
+            }
+        }
+    }
+
+    /// Whether a p element is in button scope (§13.2.5.12's "has an
+    /// element in button scope" restricted to p).
+    func hasPInButtonScope() -> Bool {
+        for element in openElements.reversed() {
+            if element.localName == "p" { return true }
+            if isSpecial(element) { return false }
+        }
+        return false
+    }
+
+    /// Close an open p element (§13.2.6.4.5's "an end tag whose tag name
+    /// is p").
+    mutating func closePElement() {
+        if currentNodeIsP() {
+            generateImpliedEndTags()
+            _ = popUntilP()
+        }
+    }
+
+    /// Close a list item element (§13.2.6.4.5's "an end tag whose tag name
+    /// is li/dd/dt").
+    mutating func closeListItem(_ name: String) {
+        // Pop up the stack to the element with this name, if in scope.
+        for element in openElements.reversed() {
+            if element.localName == name {
+                if let index = openElements.firstIndex(where: { $0 === element }) {
+                    openElements.removeLast(openElements.count - index)
+                }
+                return
+            }
+            if isSpecial(element) { return }
         }
     }
 
