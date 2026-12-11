@@ -663,6 +663,7 @@ extension Tokenizer {
         case "\"":
             state = .afterDoctypePublicIdentifier
         case ">":
+            recordError("abrupt-doctype-public-identifier")
             // Abrupt doctype public identifier: emit as incorrect.
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
@@ -680,6 +681,7 @@ extension Tokenizer {
         case "'":
             state = .afterDoctypePublicIdentifier
         case ">":
+            recordError("abrupt-doctype-public-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
@@ -774,6 +776,7 @@ extension Tokenizer {
         case "\"":
             state = .afterDoctypeSystemIdentifier
         case ">":
+            recordError("abrupt-doctype-system-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
@@ -790,6 +793,7 @@ extension Tokenizer {
         case "'":
             state = .afterDoctypeSystemIdentifier
         case ">":
+            recordError("abrupt-doctype-system-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
