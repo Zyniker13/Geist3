@@ -8,8 +8,10 @@ limit passes, or when this script is stopped, the whole group is stopped
 (TERM, then KILL after 5 seconds), so no test helper outlives the run.
 
 Before it starts, it stops test processes left over from an earlier run of
-this package: any process whose command line names a `PackageTests` bundle
-under this package's `.build` folder.
+this package: a `PackageTests` binary under this package's `.build` folder,
+or a test runner (`xctest`, `swiftpm-testing-helper`, or
+`swiftpm-xctest-helper`) given such a bundle. Nothing else is touched, even a
+command that only mentions that path.
 
 On a timeout it prints the tests that had started but not finished, and
 exits with status 124. Otherwise it exits with the command's status.
@@ -47,6 +49,24 @@ def stop_group(proc):
             time.sleep(0.1)
 
 
+RUNNERS = {"xctest", "swiftpm-testing-helper", "swiftpm-xctest-helper"}
+
+
+def is_test_bundle(path, build):
+    return path.startswith(build) and "PackageTests" in path
+
+
+def is_leftover_test(argv, build):
+    """True for this package's test binary, or a test runner running it."""
+    if not argv:
+        return False
+    if is_test_bundle(argv[0], build):
+        return True
+    if os.path.basename(argv[0]) in RUNNERS:
+        return any(is_test_bundle(arg, build) for arg in argv[1:])
+    return False
+
+
 def stop_leftovers():
     """Stop test processes left over from an earlier run of this package."""
     build = os.path.join(os.getcwd(), ".build") + os.sep
@@ -61,7 +81,7 @@ def stop_leftovers():
         if len(parts) != 2 or not parts[0].isdigit():
             continue
         pid, command = int(parts[0]), parts[1]
-        if pid == me or build not in command or "PackageTests" not in command:
+        if pid == me or not is_leftover_test(command.split(), build):
             continue
         print(f"run-bounded: stopping leftover test process {pid}: {command[:120]}",
               file=sys.stderr)
