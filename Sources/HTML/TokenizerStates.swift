@@ -125,7 +125,10 @@ extension Tokenizer {
             state = .selfClosingStartTag
         case ">":
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         default:
             var tn = currentTagName
             appendReplacingNUL(c, to: &tn)
@@ -145,7 +148,10 @@ extension Tokenizer {
             state = .selfClosingStartTag
         case ">":
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         case "=":
             recordError("unexpected-equals-sign-before-attribute-name")
             // Start a new attribute whose name is the "=" character (the
@@ -177,7 +183,10 @@ extension Tokenizer {
                 if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
                 currentAttribute = nil
                 emitTag()
-                state = .data
+                if !didSwitchContentModelState {
+                    state = .data
+                    didSwitchContentModelState = false
+                }
                 return
             }
             if c == "/" {
@@ -195,7 +204,10 @@ extension Tokenizer {
             if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         case "=":
             state = .beforeAttributeValue
         case "\"", "'", "<":
@@ -236,7 +248,10 @@ extension Tokenizer {
             if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         default:
             // The character starts the unquoted value: append it here
             // rather than re-entering a step function (which would consume
@@ -300,7 +315,10 @@ extension Tokenizer {
             if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         case "&":
             appendCharacterReferenceToAttributeValue()
         case "\"", "'", "<", "=", "`":
@@ -410,7 +428,10 @@ extension Tokenizer {
             state = .selfClosingStartTag
         case ">":
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         default:
             recordError("missing-whitespace-between-attributes")
             // Missing whitespace between attributes: parse error, but the
@@ -443,7 +464,10 @@ extension Tokenizer {
         case ">":
             isSelfClosing = true
             emitTag()
-            state = .data
+            if !didSwitchContentModelState {
+                state = .data
+                didSwitchContentModelState = false
+            }
         default:
             recordError("unexpected-solidus-in-tag")
             // Not a self-closing tag: the character was already consumed,

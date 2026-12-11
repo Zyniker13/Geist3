@@ -201,6 +201,9 @@ struct Tokenizer {
     /// The processing instruction's target and data.
     var piTarget: String = ""
     var piData: String = ""
+    /// Set by emitTag when it switches to a content-model state, so the
+    /// caller does not override it with the data state.
+    var didSwitchContentModelState = false
     /// The parse errors collected so far, each with its spec code and the
     /// 1-based line and column where it was detected (§13.2.5's parse
     /// errors).
@@ -349,6 +352,19 @@ struct Tokenizer {
             // parse error. Only the states that hold comment-like text fire
             // this; the end-tag states are a different path.
             recordError("eof-in-script-html-comment-like-text")
+        case .scriptDataEndTagOpen:
+            // EOF in the script data end tag open state: emit the "<" and
+            // "/" as text (§13.2.5.16's EOF).
+            emitText("<")
+            emitText("/")
+        case .scriptDataEndTagName:
+            // EOF in the script data end tag name state: the name is not a
+            // complete "</script>", so emit the "<", "/", and name as text
+            // (§13.2.5.17's EOF).
+            emitText("<")
+            emitText("/")
+            emitText(scriptEndTagName)
+            scriptEndTagName = ""
         default:
             break
         }
@@ -547,6 +563,7 @@ struct Tokenizer {
     // MARK: - Emit helpers
 
     mutating func emitTag() {
+        didSwitchContentModelState = false
         if currentTagName.isEmpty {
             // "<>" or similar: emit "<" as text (the spec's data state
             // handles "<>" by emitting "<" and then ">" as text).
@@ -561,6 +578,25 @@ struct Tokenizer {
             tokens.append(.startTag(name: currentTagName, attributes: currentAttributes,
                                     selfClosing: isSelfClosing))
             lastEmittedStartTagName = currentTagName
+            // Switch to the content-model state (§13.2.5.4's "the
+            // appropriate end tag token"): a non-self-closing script, style,
+            // or other rawtext/RCDATA element switches the tokenizer out of
+            // the data state.
+            if !isSelfClosing {
+                switch currentTagName {
+                case "script":
+                    state = .scriptData
+                    didSwitchContentModelState = true
+                case "style", "xmp", "iframe", "noembed", "noframes":
+                    state = .rawtext
+                    didSwitchContentModelState = true
+                case "textarea", "title":
+                    state = .rcdata
+                    didSwitchContentModelState = true
+                default:
+                    break
+                }
+            }
         }
         currentTagName = ""
         currentAttributes = []
