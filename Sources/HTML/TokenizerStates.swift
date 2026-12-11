@@ -21,11 +21,13 @@ extension Tokenizer {
             isEndTag = false
             state = .tagName
         case "?":
-            // Bogus comment: the "?" starts the comment's data. The
-            // character was already consumed, so seed the data with it.
+            // A processing instruction: treated as a bogus comment. The
+            // "?" is not invalid-first-character-of-tag-name (that error
+            // is for other invalid first characters).
             currentComment = String(c)
             state = .bogusComment
         default:
+            recordError("invalid-first-character-of-tag-name")
             // Invalid first character: emit "<" as text and reprocess the
             // character in data state. The character was already consumed
             // by this state, so append it directly instead of reconsuming.
@@ -65,8 +67,10 @@ extension Tokenizer {
                 return
             }
         }
-        // Bogus comment: set the state and let the next step process the
-        // character (it is still current, unconsumed).
+        // Bogus comment: incorrectly-opened-comment parse error. Set the
+        // state and let the next step process the character (it is still
+        // current, unconsumed).
+        recordError("incorrectly-opened-comment")
         currentComment = ""
         state = .bogusComment
     }
