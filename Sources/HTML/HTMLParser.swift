@@ -31,8 +31,12 @@ public enum HTMLParser {
 
     /// Parse `string` as a full document (the string is already decoded).
     public static func parse(_ string: String) -> Document {
+        // Input-stream preprocessing (§13.2.3.2): normalize CR and CRLF to
+        // LF before tokenizing. The byte path applies this in the decoder;
+        // the string path applies it here.
+        let normalized = normalizeNewlines(string)
         // Tokenize, then build the tree (§13.2.6).
-        var tokenizer = Tokenizer(string)
+        var tokenizer = Tokenizer(normalized)
         let tokens = tokenizer.tokenize()
         var builder = TreeBuilder()
         for token in tokens {
@@ -40,6 +44,29 @@ public enum HTMLParser {
         }
         builder.finish()
         return builder.document
+    }
+
+    /// Normalize CR and CRLF to LF (§13.2.3.2's input-stream preprocessing).
+    static func normalizeNewlines(_ string: String) -> String {
+        guard string.unicodeScalars.contains(where: { $0.value == 0x0D }) else {
+            return string
+        }
+        var out = String.UnicodeScalarView()
+        var pendingCR = false
+        for scalar in string.unicodeScalars {
+            if pendingCR {
+                pendingCR = false
+                if scalar.value == 0x0A { continue } // CRLF: skip the LF
+                out.append(Unicode.Scalar(0x0A))
+            }
+            if scalar.value == 0x0D {
+                pendingCR = true
+                continue
+            }
+            out.append(scalar)
+        }
+        if pendingCR { out.append(Unicode.Scalar(0x0A)) }
+        return String(out)
     }
 
     /// Parse `bytes` as an HTML fragment in the context of `context`
