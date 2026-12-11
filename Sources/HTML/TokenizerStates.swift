@@ -911,6 +911,7 @@ extension Tokenizer {
         case "<":
             state = .scriptDataLessThanSign
         case "\u{00}":
+            recordError("unexpected-null-character")
             emitText("\u{FFFD}")
         default:
             emitText(String(c))
@@ -1029,6 +1030,7 @@ extension Tokenizer {
         case "<":
             state = .scriptDataEscapedLessThanSign
         case "\u{00}":
+            recordError("unexpected-null-character")
             emitText("\u{FFFD}")
         default:
             emitText(String(c))
@@ -1169,6 +1171,7 @@ extension Tokenizer {
             state = .scriptDataDoubleEscapedLessThanSign
             emitText("<")
         case "\u{00}":
+            recordError("unexpected-null-character")
             emitText("\u{FFFD}")
         default:
             emitText(String(c))
@@ -1240,6 +1243,7 @@ extension Tokenizer {
         stream.consume()
         if c == "\u{00}" {
             // Unexpected NULL: parse error, emit U+FFFD.
+            recordError("unexpected-null-character")
             currentText.append("\u{FFFD}")
             return
         }
@@ -1387,6 +1391,7 @@ extension Tokenizer {
     /// names, and attributes).
     mutating func appendReplacingNUL(_ c: Character, to text: inout String) {
         if c == "\u{00}" {
+            recordError("unexpected-null-character")
             text.append("\u{FFFD}")
         } else {
             text.append(c)
