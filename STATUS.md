@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 709/1,792 cases (39.6%); tests16 is 112/197. The script end tag name keeps its original case when emitted as text, and EOF in the script data states emits the buffered `<` and `/`. The SVG attribute adjustment table is in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces, and implied head/body at EOF (2026-12-11).
-- **Next step:** the foreign content integration points, then the adoption agency's tree restructuring, then M4.
+- **Last done:** tree builder at 709/1,792 cases (39.6%); tests16 is 112/197. The HTML integration points for foreign content are in place. The remaining tests16 failures are deep script data escaped/double-escaped edge cases (the `<!--<` and `</script`-without-`>` sequences); an EOF-emits-buffered-text attempt for those states was net negative (-2) and was reverted. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces, and implied head/body at EOF (2026-12-11).
+- **Next step:** the script data escaped/double-escaped end tag handling (careful spec study), then the adoption agency's tree restructuring, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
