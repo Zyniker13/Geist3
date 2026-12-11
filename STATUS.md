@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 695/1,792 cases (38.8%). Foreign content elements get the SVG/MathML namespace with attribute adjustment, and attributes render on their own line as html5lib does. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, and implied head/body at EOF (2026-12-11).
-- **Next step:** the foreign content integration points and the remaining adjustment tables, then the adoption agency's tree restructuring, then M4.
+- **Last done:** tree builder at 709/1,792 cases (39.6%); tests16 is 112/197. The script end tag name keeps its original case when emitted as text, and EOF in the script data states emits the buffered `<` and `/`. The SVG attribute adjustment table is in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces, and implied head/body at EOF (2026-12-11).
+- **Next step:** the foreign content integration points, then the adoption agency's tree restructuring, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
