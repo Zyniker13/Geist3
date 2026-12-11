@@ -491,6 +491,11 @@ extension Tokenizer {
         switch c {
         case "\"":
             state = .afterDoctypePublicIdentifier
+        case ">":
+            // Abrupt doctype public identifier: emit as incorrect.
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
         default:
             var p = doctypePublic ?? ""
             appendReplacingNUL(c, to: &p)
@@ -503,6 +508,10 @@ extension Tokenizer {
         switch c {
         case "'":
             state = .afterDoctypePublicIdentifier
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
         default:
             var p = doctypePublic ?? ""
             appendReplacingNUL(c, to: &p)
@@ -589,6 +598,10 @@ extension Tokenizer {
         switch c {
         case "\"":
             state = .afterDoctypeSystemIdentifier
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
         default:
             var s = doctypeSystem ?? ""
             appendReplacingNUL(c, to: &s)
@@ -601,6 +614,10 @@ extension Tokenizer {
         switch c {
         case "'":
             state = .afterDoctypeSystemIdentifier
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
         default:
             var s = doctypeSystem ?? ""
             appendReplacingNUL(c, to: &s)
