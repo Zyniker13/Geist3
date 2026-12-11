@@ -129,8 +129,11 @@ extension Tokenizer {
     mutating func stepBeforeAttributeName(_ c: Character) {
         stream.consume()
         switch c {
-        case "\t", "\n", "\u{0C}", "\r", " ", "/":
+        case "\t", "\n", "\u{0C}", "\r", " ":
             return
+        case "/":
+            // A solidus here starts the self-closing start tag state.
+            state = .selfClosingStartTag
         case ">":
             emitTag()
             state = .data
@@ -153,7 +156,7 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ", "/", ">":
             // End of the name: a value may follow.
             if c == ">" {
-                if let attr = currentAttribute { currentAttributes.append(attr) }
+                if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
                 currentAttribute = nil
                 emitTag()
                 state = .data
@@ -193,7 +196,7 @@ extension Tokenizer {
             currentAttribute?.value = ""
             state = .attributeValueSingleQuoted
         case ">":
-            if let attr = currentAttribute { currentAttributes.append(attr) }
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             emitTag()
             state = .data
@@ -217,7 +220,7 @@ extension Tokenizer {
         stream.consume()
         switch c {
         case "\"":
-            if let attr = currentAttribute { currentAttributes.append(attr) }
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             state = .afterAttributeValueQuoted
         case "&":
@@ -235,7 +238,7 @@ extension Tokenizer {
         stream.consume()
         switch c {
         case "'":
-            if let attr = currentAttribute { currentAttributes.append(attr) }
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             state = .afterAttributeValueQuoted
         case "&":
@@ -253,11 +256,11 @@ extension Tokenizer {
         stream.consume()
         switch c {
         case "\t", "\n", "\u{0C}", "\r", " ":
-            if let attr = currentAttribute { currentAttributes.append(attr) }
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             state = .beforeAttributeName
         case ">":
-            if let attr = currentAttribute { currentAttributes.append(attr) }
+            if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             emitTag()
             state = .data
@@ -366,10 +369,24 @@ extension Tokenizer {
             state = .data
         default:
             // Missing whitespace between attributes: parse error, but the
-            // attribute still starts.
+            // attribute still starts. The character was already consumed,
+            // so start the attribute name with it here.
             state = .beforeAttributeName
-            stepBeforeAttributeName(c)
+            var name = ""
+            appendReplacingNUL(c, to: &name)
+            currentAttribute = Attribute(name: name.lowercased(), value: "")
+            state = .attributeName
         }
+    }
+
+    /// Append an attribute, dropping it when an attribute with the same
+    /// name is already present (the spec's duplicate-attribute parse
+    /// error keeps the first).
+    mutating func appendAttributeDroppingDuplicates(_ attr: Attribute) {
+        if currentAttributes.contains(where: { $0.name == attr.name }) {
+            return
+        }
+        currentAttributes.append(attr)
     }
 
     // MARK: - Self-closing start tag state (§13.2.5.9)
