@@ -208,6 +208,7 @@ extension Tokenizer {
             currentAttribute?.value = ""
             state = .attributeValueSingleQuoted
         case ">":
+            recordError("missing-attribute-value")
             if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
             currentAttribute = nil
             emitTag()
@@ -404,6 +405,7 @@ extension Tokenizer {
     /// error keeps the first).
     mutating func appendAttributeDroppingDuplicates(_ attr: Attribute) {
         if currentAttributes.contains(where: { $0.name == attr.name }) {
+            recordError("duplicate-attribute")
             return
         }
         currentAttributes.append(attr)
