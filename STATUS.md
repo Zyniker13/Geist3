@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 995/1,792 cases (55.5%); domjs-unsafe is 42/49. An html start tag is now ignored when an html element is already in the stack of open elements (§13.2.6.4), fixing the html-in-table/select/frameset cases. The in-column-group insertion mode is implemented. The script data escaped and base end tag name states emit the character that ends a non-script end tag as text. The script data double escaped dash states replace NUL with U+FFFD. Template content elements follow a content element stack. The string parse path normalizes CR and CRLF to LF. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining domjs/template cases (the colgroup text foster-parenting, CDATA CR normalization, deep adoption agency), then M4.
+- **Last done:** tree builder at 996/1,792 cases (55.6%); domjs-unsafe is 43/49. The CR/CRLF normalization is fixed: a CRLF becomes a single LF and a lone CR becomes a LF (§13.2.3.2), so CDATA content with CRLF is preserved. An html start tag is ignored when an html element is already in the stack. The in-column-group insertion mode is implemented. The script data escaped and base end tag name states emit the character that ends a non-script end tag as text. The script data double escaped dash states replace NUL with U+FFFD. Template content elements follow a content element stack. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the remaining domjs/template cases (the colgroup text foster-parenting, deep adoption agency), then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
