@@ -81,7 +81,7 @@ public final class Element: @unchecked Sendable {
 
 /// An attribute of an element, with its namespace (§13.2.6.5, adjusting
 /// foreign attributes; §13.2.6.5.2, the HTML attribute adjustment).
-public struct Attribute: Sendable {
+public struct Attribute: Sendable, Equatable {
     public var namespace: Namespace
     public var name: String
     public var value: String

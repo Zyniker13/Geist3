@@ -1,0 +1,264 @@
+// The tokenizer (§13.2.5 of the HTML Standard): the state machine that
+// turns the input stream into tokens. Each state is a function of the
+// current code point, exactly as the spec's steps order them. This file
+// holds the state machine's core, its input stream, and its dispatch;
+// the states live in TokenizerStates.swift.
+
+/// The tokenizer's input stream (§13.2.3's preprocessing already applied:
+/// newlines normalized, controls replaced).
+struct InputStream {
+    private var chars: [Character]
+    private var position: Int = 0
+
+    init(_ string: String) {
+        chars = Array(string)
+    }
+
+    var current: Character? {
+        position < chars.count ? chars[position] : nil
+    }
+
+    @discardableResult
+    mutating func consume() -> Character? {
+        guard position < chars.count else { return nil }
+        defer { position += 1 }
+        return chars[position]
+    }
+
+    func peek(_ n: Int = 0) -> Character? {
+        let i = position + n
+        return i < chars.count ? chars[i] : nil
+    }
+
+    var isEOF: Bool { position >= chars.count }
+}
+
+/// The tokenizer's states (§13.2.5.5 through §13.2.5.78), named as the
+/// spec names them.
+enum TokenizerState: Equatable {
+    case data
+    case characterReferenceInData
+    case rcdata
+    case rawtext
+    case scriptData
+    case plaintext
+    case tagOpen
+    case endTagOpen
+    case tagName
+    case beforeAttributeName
+    case attributeName
+    case beforeAttributeValue
+    case attributeValueDoubleQuoted
+    case attributeValueSingleQuoted
+    case attributeValueUnquoted
+    case afterAttributeValueQuoted
+    case selfClosingStartTag
+    case bogusComment
+    case doctype
+    case beforeDoctypeName
+    case doctypeName
+    case afterDoctypeName
+    case beforeDoctypePublicIdentifier
+    case doctypePublicIdentifierDoubleQuoted
+    case doctypePublicIdentifierSingleQuoted
+    case afterDoctypePublicIdentifier
+    case betweenDoctypePublicAndSystemIdentifiers
+    case beforeDoctypeSystemIdentifier
+    case doctypeSystemIdentifierDoubleQuoted
+    case doctypeSystemIdentifierSingleQuoted
+    case afterDoctypeSystemIdentifier
+    case commentStart
+    case commentStartDash
+    case comment
+    case commentEnd
+    case commentEndDash
+    /// The end tag's skip-to-close state: everything until ">" is ignored
+    /// (§13.2.5.7's end-tag path; the spec's "after attribute name" state
+    /// reached without attributes).
+    case endTagSkipToClose
+}
+
+/// The tokenizer: the state machine and its output.
+struct Tokenizer {
+    var stream: InputStream
+    var state: TokenizerState = .data
+    var tokens: [Token] = []
+    // Token being built.
+    var currentTagName: String = ""
+    var currentAttributes: [Attribute] = []
+    var currentAttribute: Attribute? = nil
+    var currentText: String = ""
+    var currentComment: String = ""
+    var doctypeName: String? = nil
+    var doctypePublic: String? = nil
+    var doctypeSystem: String? = nil
+    var doctypeCorrect = true
+    var isSelfClosing = false
+    /// Whether the current tag token is an end tag (§13.2.5.4 sets it).
+    var isEndTag = false
+
+    init(_ string: String) {
+        stream = InputStream(string)
+    }
+
+    /// Tokenize the whole input.
+    mutating func tokenize() -> [Token] {
+        while !stream.isEOF {
+            step(stream.current!)
+        }
+        flushAtEOF()
+        return mergeCharacters(tokens)
+    }
+
+    /// Merge adjacent character tokens into one, as html5lib's output does
+    /// (the spec emits "<" and ">" separately for "<>"; the test suite
+    /// expects them combined).
+    func mergeCharacters(_ tokens: [Token]) -> [Token] {
+        var out: [Token] = []
+        for token in tokens {
+            if case let .character(text) = token, case let .character(prev)? = out.last {
+                out[out.count - 1] = .character(prev + text)
+            } else {
+                out.append(token)
+            }
+        }
+        return out
+    }
+
+    /// One step of the state machine at code point `c` (consumes it).
+    mutating func step(_ c: Character) {
+        switch state {
+        case .data:
+            stepData(c)
+        case .tagOpen:
+            stepTagOpen(c)
+        case .endTagOpen:
+            stepEndTagOpen(c)
+        case .tagName:
+            stepTagName(c)
+        case .beforeAttributeName:
+            stepBeforeAttributeName(c)
+        case .attributeName:
+            stepAttributeName(c)
+        case .beforeAttributeValue:
+            stepBeforeAttributeValue(c)
+        case .attributeValueDoubleQuoted:
+            stepAttributeValueDoubleQuoted(c)
+        case .attributeValueSingleQuoted:
+            stepAttributeValueSingleQuoted(c)
+        case .attributeValueUnquoted:
+            stepAttributeValueUnquoted(c)
+        case .afterAttributeValueQuoted:
+            stepAfterAttributeValueQuoted(c)
+        case .selfClosingStartTag:
+            stepSelfClosingStartTag(c)
+        case .bogusComment:
+            stepBogusComment(c)
+        case .doctype:
+            stepDoctype(c)
+        case .beforeDoctypeName:
+            stepBeforeDoctypeName(c)
+        case .doctypeName:
+            stepDoctypeName(c)
+        case .afterDoctypeName:
+            stepAfterDoctypeName(c)
+        case .beforeDoctypePublicIdentifier:
+            stepBeforeDoctypePublicIdentifier(c)
+        case .doctypePublicIdentifierDoubleQuoted:
+            stepDoctypePublicIdentifierDoubleQuoted(c)
+        case .doctypePublicIdentifierSingleQuoted:
+            stepDoctypePublicIdentifierSingleQuoted(c)
+        case .afterDoctypePublicIdentifier:
+            stepAfterDoctypePublicIdentifier(c)
+        case .betweenDoctypePublicAndSystemIdentifiers:
+            stepBetweenDoctypePublicAndSystemIdentifiers(c)
+        case .beforeDoctypeSystemIdentifier:
+            stepBeforeDoctypeSystemIdentifier(c)
+        case .doctypeSystemIdentifierDoubleQuoted:
+            stepDoctypeSystemIdentifierDoubleQuoted(c)
+        case .doctypeSystemIdentifierSingleQuoted:
+            stepDoctypeSystemIdentifierSingleQuoted(c)
+        case .afterDoctypeSystemIdentifier:
+            stepAfterDoctypeSystemIdentifier(c)
+        case .commentStart, .commentStartDash, .comment, .commentEnd, .commentEndDash:
+            stepComment(c)
+        case .endTagSkipToClose:
+            // Everything until ">" is ignored (§13.2.5.7's end-tag path).
+            stream.consume()
+            if c == ">" {
+                emitTag()
+                state = .data
+            }
+        case .characterReferenceInData, .rcdata, .rawtext, .scriptData, .plaintext:
+            // Not yet implemented: consume as data so the tokenizer makes
+            // progress. M2 replaces these with the real states.
+            stream.consume()
+            currentText.append(c)
+        }
+    }
+
+    // MARK: - Data state (§13.2.5.5)
+
+    mutating func stepData(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "<":
+            flushText()
+            state = .tagOpen
+        case "&":
+            flushText()
+            state = .characterReferenceInData
+        default:
+            currentText.append(c)
+        }
+    }
+
+    mutating func flushText() {
+        if !currentText.isEmpty {
+            tokens.append(.character(currentText))
+            currentText = ""
+        }
+    }
+
+    mutating func flushAtEOF() {
+        flushText()
+    }
+
+    // MARK: - Emit helpers
+
+    mutating func emitTag() {
+        if currentTagName.isEmpty {
+            // "<>" or similar: emit "<" as text (the spec's data state
+            // handles "<>" by emitting "<" and then ">" as text).
+            emitText("<")
+            return
+        }
+        if isEndTag {
+            // End tags carry no attributes; any parsed ones are ignored
+            // (a parse error the tree builder reports).
+            tokens.append(.endTag(name: currentTagName))
+        } else {
+            tokens.append(.startTag(name: currentTagName, attributes: currentAttributes,
+                                    selfClosing: isSelfClosing))
+        }
+        currentTagName = ""
+        currentAttributes = []
+        isSelfClosing = false
+        isEndTag = false
+    }
+
+    mutating func emitComment(_ data: String) {
+        tokens.append(.comment(data))
+        currentComment = ""
+    }
+
+    mutating func emitText(_ text: String) {
+        tokens.append(.character(text))
+    }
+
+    mutating func emitDoctype(name: String?, publicIdentifier: String?,
+                              systemIdentifier: String?, correct: Bool) {
+        tokens.append(.doctype(name: name, publicIdentifier: publicIdentifier,
+                               systemIdentifier: systemIdentifier, correct: correct))
+    }
+}
