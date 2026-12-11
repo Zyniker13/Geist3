@@ -30,6 +30,11 @@ struct InputStream {
         return i < chars.count ? chars[i] : nil
     }
 
+    /// Advance the position by `n` code points (clamped to the end).
+    mutating func advance(by n: Int) {
+        position = min(position + n, chars.count)
+    }
+
     var isEOF: Bool { position >= chars.count }
 }
 
@@ -137,6 +142,28 @@ struct Tokenizer {
         return mergeCharacters(tokens)
     }
 
+    /// End of input: flush any buffered RCDATA/RAWTEXT end tag as text
+    /// (§13.2.5.11's EOF entry) and any open character token.
+    mutating func flushAtEOF() {
+        switch state {
+        case .rcdataEndTagName, .rawtextEndTagName:
+            // The end tag never reached ">": emit the buffer as text.
+            currentText.append("<")
+            currentText.append("/")
+            currentText.append(contentsOf: rcdataEndTagBuffer)
+            rcdataEndTagBuffer = ""
+        case .rcdataEndTagOpen, .rawtextEndTagOpen:
+            // "</" with no name: emit "<" and "/".
+            currentText.append("<")
+            currentText.append("/")
+        case .rcdataLessThanSign, .rawtextLessThanSign:
+            currentText.append("<")
+        default:
+            break
+        }
+        flushText()
+    }
+
     /// Merge adjacent character tokens into one, as html5lib's output does
     /// (the spec emits "<" and ">" separately for "<>"; the test suite
     /// expects them combined).
@@ -230,7 +257,9 @@ struct Tokenizer {
             stepRcDataLikeEndTagOpen(c, rcdata: false)
         case .rawtextEndTagName:
             stepRcDataLikeEndTagName(c, rcdata: false)
-        case .characterReferenceInData, .scriptData, .plaintext:
+        case .characterReferenceInData:
+            stepCharacterReferenceInData(c)
+        case .scriptData, .plaintext:
             // Not yet implemented: consume as data so the tokenizer makes
             // progress. M2 replaces these with the real states.
             stream.consume()
@@ -259,10 +288,6 @@ struct Tokenizer {
             tokens.append(.character(currentText))
             currentText = ""
         }
-    }
-
-    mutating func flushAtEOF() {
-        flushText()
     }
 
     // MARK: - Emit helpers

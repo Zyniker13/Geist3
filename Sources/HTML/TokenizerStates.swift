@@ -530,7 +530,100 @@ extension Tokenizer {
         }
     }
 
-    // MARK: - RCDATA and RAWTEXT states (§13.2.5.2–§13.2.5.14)
+    /// The character reference in data state (§13.2.5.6): the "&" was
+    /// already consumed by the data state, so this looks at the character
+    /// after it. A "#" starts a numeric reference; otherwise a named
+    /// reference is matched, longest first.
+    mutating func stepCharacterReferenceInData(_ c: Character) {
+        // Do NOT consume: the data state already consumed the "&", and
+        // `c` is the character after it. The numeric and named paths read
+        // from the stream directly.
+        if c == "#" {
+            stream.consume()  // consume the "#"
+            stepNumericReference()
+            return
+        }
+        // Named reference: try the longest match in the table.
+        if let (entry, consumed) = matchNamedReference() {
+            currentText.append(contentsOf: entry.characters)
+            stream.advance(by: consumed)
+            state = .data
+            return
+        }
+        // No match: emit "&" and reconsume `c` in data state.
+        currentText.append("&")
+        state = .data
+        stepData(c)
+    }
+
+    /// Try to match a named character reference at the current position.
+    /// Returns the entry and the number of code points consumed (the name
+    /// plus an optional ";"), or nil. The longest match wins; when several
+    /// lengths match, the one with the semicolon is preferred, and the
+    /// legacy semicolon-less forms are tried without one.
+    mutating func matchNamedReference() -> (NamedCharacterReferences.EntityEntry, Int)? {
+        let table = NamedCharacterReferences.table
+        // Collect the identifier characters following the "&" (already
+        // consumed): alphanumeric characters.
+        var name = ""
+        var i = 0
+        while let c = stream.peek(i), c.isASCII, (c.isLetter || c.isNumber) {
+            name.append(c)
+            i += 1
+        }
+        if name.isEmpty { return nil }
+        // Try with the semicolon first, then without (the legacy rule).
+        for suffix in [";", ""] {
+            let key = "&" + name + suffix
+            if let entry = table[key] {
+                return (entry, i + (suffix.isEmpty ? 0 : 1))
+            }
+        }
+        return nil
+    }
+
+    /// The numeric character reference (§13.2.5.6's numeric path): "#"
+    /// followed by decimal or "x"/"X" hexadecimal digits.
+    mutating func stepNumericReference() {
+        // The "#" was consumed by the caller; read the digits.
+        var hex = false
+        if let c = stream.current, c == "x" || c == "X" {
+            hex = true
+            stream.consume()
+        }
+        var value: UInt32 = 0
+        var digits = 0
+        while let c = stream.current {
+            let d: Int?
+            if hex {
+                d = c.hexDigitValue
+            } else {
+                d = c.wholeNumberValue.flatMap { $0 >= 0 && $0 <= 9 ? Int($0) : nil }
+            }
+            guard let d = d else { break }
+            // Clamp so a long digit run cannot overflow UInt32.
+            if value > (UInt32.max - UInt32(d)) / (hex ? 16 : 10) {
+                value = UInt32.max
+            } else {
+                value = value * UInt32(hex ? 16 : 10) + UInt32(d)
+            }
+            digits += 1
+            stream.consume()
+        }
+        // An optional ";" follows.
+        if stream.current == ";" { stream.consume() }
+        if digits == 0 {
+            // Numeric reference with no digits: emit "&#;" or "&#x;" as text.
+            currentText.append("#")
+            if hex { currentText.append("x") }
+            state = .data
+            return
+        }
+        // The replacement table maps the invalid code points to U+FFFD.
+        let scalar = NumericCharacterReferences.replacement(UInt32(value))
+        currentText.append(Character(scalar))
+        state = .data
+    }
 
     /// The RCDATA (§13.2.5.2) and RAWTEXT (§13.2.5.3) states: text until
     /// a "</" that names the element currently open. RCDATA also handles
