@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 438/1,792 cases. isInScope now uses the scope boundaries (applet, caption, html, table, td, th, marquee, object, template), not the special-element set; the adoption agency creates the formatting-element clone but its tree restructuring for `<a><p></a></p>` is not yet right (2026-12-11).
-- **Next step:** the adoption agency's tree restructuring — the expected `<a><p></a></p>` is body > a (empty) + p > a-clone (siblings, not nested), so the original formatting element must be removed from its position and the clone placed in furthestBlock; then foreign content (SVG/MathML) and templates, then M4.
+- **Last done:** tree builder at 476/1,792 cases (26.6%); template.dat is 39/111. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes, the template insertion mode with its content fragment, void elements, the in-body structural rules, the list of active formatting elements with the adoption agency algorithm, and implied head/body at EOF (2026-12-11).
+- **Next step:** foreign content (SVG/MathML, tests10 at 0/54), then the adoption agency's tree restructuring, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
