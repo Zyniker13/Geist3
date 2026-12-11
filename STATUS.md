@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 974/1,792 cases (54.4%); template.dat is 67/111. Template content elements now follow a content element stack so siblings land at the right level in the content fragment (§13.2.6.4.11). The in-frameset insertion mode is implemented. Whitespace-only text is not foster parented in a table. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining template and frameset edge cases and the deep adoption agency cases, then M4.
+- **Last done:** tree builder at 977/1,792 cases (54.5%); domjs-unsafe is 30/49. The script data escaped dash states now replace NUL with U+FFFD (§13.2.5.21). Template content elements follow a content element stack. The in-frameset insertion mode is implemented. The builder now handles every insertion mode from initial to after-after-frameset. The builder handles the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the CDATA CR-to-LF preprocessing (domjs-unsafe cases 2-3), the remaining domjs/template cases, and the deep adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
