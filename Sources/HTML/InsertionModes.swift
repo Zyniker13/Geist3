@@ -35,6 +35,8 @@ extension TreeBuilder {
             processInTemplate(token)
         case .afterBody, .afterAfterBody:
             processAfterBody(token)
+        case .inFrameset:
+            processInFrameset(token)
         default:
             // Modes not yet implemented: insert the token at the current
             // node so the tree makes progress.
@@ -64,6 +66,47 @@ extension TreeBuilder {
             // in the in-body mode.
             insertionMode = .inBody
             processInBody(token)
+        }
+    }
+
+    /// The in-frameset insertion mode (§13.2.6.4.18): whitespace characters
+    /// and comments are inserted; an html start tag is processed in in-body;
+    /// a frameset start tag inserts an element; a frameset end tag pops back
+    /// to the html element; a frame start tag inserts and immediately pops;
+    /// a noframes start tag is processed in in-head; anything else is ignored.
+    mutating func processInFrameset(_ token: Token) {
+        switch token {
+        case .character(let text):
+            insertText(text)
+        case .comment(let data):
+            insertElementComment(data)
+        case .startTag(let n, let attrs, _) where n == "html":
+            processInBody(token)
+        case .startTag(let n, let attrs, _) where n == "frameset":
+            insertHTMLElement(n, attrs)
+        case .endTag(let n) where n == "frameset":
+            // If the current node is the root html element, parse error and
+            // ignore; otherwise pop back to the html element.
+            if openElements.count <= 1 {
+                recordTreeError("unexpected-frameset-end-tag-in-frameset")
+            } else {
+                // Pop until the frameset element is popped (back to html).
+                while let top = openElements.last {
+                    openElements.removeLast()
+                    if top.localName == "frameset" { break }
+                }
+            }
+        case .startTag(let n, let attrs, _) where n == "frame":
+            // Insert an HTML element and immediately pop it (frame is void).
+            insertHTMLElement(n, attrs)
+            if let top = openElements.last, top.localName == "frame" {
+                openElements.removeLast()
+            }
+        case .startTag(let n, let attrs, _) where n == "noframes":
+            processInHead(token)
+        default:
+            // "Anything else" (§13.2.6.4.18): a parse error; ignore the token.
+            recordTreeError("unexpected-token-in-frameset")
         }
     }
 
