@@ -43,4 +43,23 @@ enum NumericCharacterReferences {
         if point >= 0xD800 && point <= 0xDFFF { return true }  // surrogate
         return false
     }
+
+    /// Whether `point` is a Unicode noncharacter (a parse error but kept
+    /// as-is per §13.2.5.6).
+    static func isNoncharacter(_ point: UInt32) -> Bool {
+        if point >= 0xFDD0 && point <= 0xFDEF { return true }
+        if point & 0xFFFE == 0xFFFE && point <= 0x10FFFF { return true }
+        return false
+    }
+
+    /// Whether `point` is a control code point (C0 or C1).
+    static func isControl(_ point: UInt32) -> Bool {
+        point < 0x20 || (point >= 0x7F && point <= 0x9F)
+    }
+
+    /// Whether `point` is ASCII whitespace (tab, LF, FF, CR, space) — the
+    /// controls that are NOT replaced.
+    static func isASCIIWhitespace(_ point: UInt32) -> Bool {
+        point == 0x09 || point == 0x0A || point == 0x0C || point == 0x0D || point == 0x20
+    }
 }

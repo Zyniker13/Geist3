@@ -887,7 +887,8 @@ extension Tokenizer {
             stream.consume()
         }
         // An optional ";" follows.
-        if stream.current == ";" { stream.consume() }
+        let hadSemicolon = stream.current == ";"
+        if hadSemicolon { stream.consume() }
         if digits == 0 {
             // Numeric reference with no digits: emit "&#;" or "&#x;" as text.
             currentText.append("#")
@@ -895,10 +896,32 @@ extension Tokenizer {
             state = .data
             return
         }
+        recordNumericReferenceErrors(UInt32(value), hadSemicolon: hadSemicolon)
         // The replacement table maps the invalid code points to U+FFFD.
         let scalar = NumericCharacterReferences.replacement(UInt32(value))
         currentText.append(Character(scalar))
         state = .data
+    }
+
+    /// Report the numeric character reference end state's parse errors
+    /// (§13.2.5.6): a missing semicolon, 0x00, above U+10FFFF, a surrogate,
+    /// a noncharacter, or a control that is not ASCII whitespace.
+    mutating func recordNumericReferenceErrors(_ value: UInt32, hadSemicolon: Bool) {
+        if !hadSemicolon {
+            recordError("missing-semicolon-after-character-reference")
+        }
+        if value == 0x00 {
+            recordError("null-character-reference")
+        } else if value > 0x10FFFF {
+            recordError("character-reference-outside-unicode-range")
+        } else if value >= 0xD800 && value <= 0xDFFF {
+            recordError("surrogate-character-reference")
+        } else if NumericCharacterReferences.isNoncharacter(value) {
+            recordError("noncharacter-character-reference")
+        } else if value == 0x0D || (NumericCharacterReferences.isControl(value)
+                                   && !NumericCharacterReferences.isASCIIWhitespace(value)) {
+            recordError("control-character-reference")
+        }
     }
 
     // MARK: - Script data states (§13.2.5.4, §13.2.5.15–§13.2.5.31)
