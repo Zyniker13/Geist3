@@ -18,7 +18,22 @@ struct TokenizerErrorConformanceTests {
             let cases = try Harness.parseTokenizerTest(url)
             for c in cases {
                 total += 1
-                var t = Tokenizer(c.input)
+                var t: Tokenizer
+                let normalized = c.input  // errors are state-independent here
+                switch c.initialStates?.first {
+                case "RCDATA state":
+                    t = Tokenizer(normalized, startState: .rcdata, lastStartTag: "xmp")
+                case "RAWTEXT state":
+                    t = Tokenizer(normalized, startState: .rawtext, lastStartTag: "xmp")
+                case "PLAINTEXT state":
+                    t = Tokenizer(normalized, startState: .plaintext)
+                case "Script data state":
+                    t = Tokenizer(normalized, startState: .scriptData)
+                case "CDATA section state":
+                    t = Tokenizer(normalized, startState: .cdataSection)
+                default:
+                    t = Tokenizer(normalized)
+                }
                 let (_, errors) = t.tokenizeWithErrors()
                 let actualCodes = errors.map { $0.code }.sorted()
                 let expectedCodes = (c.errors ?? []).map { $0["code"] as? String ?? "" }.sorted()
