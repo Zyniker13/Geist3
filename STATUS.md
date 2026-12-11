@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 419/1,792 cases (23.4%); blocks.dat is 48/48. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, void elements, the in-body structural rules (close-a-p-element, end tags for body/html/p/li/dd/dt and block elements), and implied head/body at EOF (2026-12-11).
-- **Next step:** the larger named algorithms — foreign content (SVG/MathML), templates, the table insertion modes, and the adoption agency algorithm — then M4 (fragments and scripting).
+- **Last done:** tree builder at 437/1,792 cases (24.4%). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes (in-table, in-table-body, in-row, in-cell), void elements, the in-body structural rules, and implied head/body at EOF. The byte-array parse path is wired to the decoder and tree builder (2026-12-11).
+- **Next step:** the larger named algorithms — foreign content (SVG/MathML), templates, and the adoption agency algorithm — then M4 (fragments and scripting).
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
@@ -11,7 +11,7 @@
 - Tokenizer: 6,713/6,824 token cases (98.4%) and 6,756/6,824 error-code cases (99.0%) match html5lib. Every §13.2.5 state family is implemented. The remaining error gaps are a granular tail of deep edge cases.
 - Serializer: 0 of ~190 cases pass (listed until M5).
 - Encoding: 67 of 82 cases pass through the sniffer.
-- Tree construction: 419 of 1,792 cases match (23.4%); blocks.dat is 48/48. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, void elements, the in-body structural rules (close-a-p-element, end tags for body/html/p/li/dd/dt and block elements, textarea/title rawtext), and implied head/body at EOF. The byte-array parse path is wired to the decoder and tree builder.
+- Tree construction: 437 of 1,792 cases match (24.4%); blocks.dat is 48/48. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes, void elements, the in-body structural rules, and implied head/body at EOF. The byte-array parse path is wired to the decoder and tree builder.
 
 ## Needs the Maintainer
 
