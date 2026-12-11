@@ -373,6 +373,25 @@ struct Tokenizer {
             emitText(scriptEndTagNameOriginal)
             scriptEndTagName = ""
             scriptEndTagNameOriginal = ""
+        case .scriptDataEscapedLessThanSign:
+            // EOF in the script data escaped less-than sign state: the "<"
+            // was not emitted on the transition, so emit it here
+            // (§13.2.5.23's EOF). The double escaped less-than sign state
+            // already emits its "<", so it is not listed.
+            emitText("<")
+        case .scriptDataEscapedEndTagOpen:
+            // EOF in the script data escaped end tag open state: emit the
+            // "<" and "/" as text (§13.2.5.24's EOF).
+            emitText("<")
+            emitText("/")
+        case .scriptDataEscapedEndTagName:
+            // EOF in the script data escaped end tag name state: emit the
+            // "<", "/", and name as text (§13.2.5.25's EOF).
+            emitText("<")
+            emitText("/")
+            emitText(scriptEndTagNameOriginal)
+            scriptEndTagName = ""
+            scriptEndTagNameOriginal = ""
         default:
             break
         }
