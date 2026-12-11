@@ -23,6 +23,14 @@ extension TreeBuilder {
             processText(token)
         case .inBody:
             processInBody(token)
+        case .inTable:
+            processInTable(token)
+        case .inTableBody:
+            processInTableBody(token)
+        case .inRow:
+            processInRow(token)
+        case .inCell:
+            processInCell(token)
         default:
             // Modes not yet implemented: insert the token at the current
             // node so the tree makes progress.
@@ -258,6 +266,16 @@ extension TreeBuilder {
             insertionMode = .text
             return
         }
+        // "A start tag whose tag name is table" (§13.2.6.4.5): if the
+        // stack already has a table element in scope, ignore the token;
+        // otherwise insert the table and switch to the in-table mode.
+        if name == "table" {
+            if !hasInScope("table") {
+                insertHTMLElement(name, attrs)
+                insertionMode = .inTable
+            }
+            return
+        }
         insertStartTagInBody(name, attrs)
     }
 
@@ -487,5 +505,117 @@ extension TreeBuilder {
 
     mutating func recordTreeError(_ code: String) {
         document.errors.append(ParseError(code: code, line: 1, column: 0))
+    }
+
+    // MARK: - Table insertion modes (§13.2.6.4.7–§13.2.6.4.10)
+
+    /// The in-table insertion mode (§13.2.6.4.7, the parts that apply).
+    mutating func processInTable(_ token: Token) {
+        switch token {
+        case .startTag(let n, let attrs, _) where n == "tbody" || n == "tfoot" || n == "thead":
+            insertHTMLElement(n, attrs)
+            insertionMode = .inTableBody
+        case .startTag(let n, let attrs, _) where n == "tr":
+            insertHTMLElement("tbody", [])
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            insertHTMLElement("tbody", [])
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .startTag(let n, let attrs, _) where n == "caption" || n == "colgroup":
+            insertHTMLElement(n, attrs)
+        case .endTag(let n) where n == "table":
+            // Pop to the table and switch to in-body.
+            popUntil("table")
+            insertionMode = .inBody
+        case .character(let text):
+            // Anything else in the table: reconsume in in-body.
+            insertionMode = .inBody
+            processInBody(token)
+        default:
+            insertionMode = .inBody
+            processInBody(token)
+        }
+    }
+
+    /// The in-table-body insertion mode (§13.2.6.4.8, the parts that apply).
+    mutating func processInTableBody(_ token: Token) {
+        switch token {
+        case .startTag(let n, let attrs, _) where n == "tr":
+            insertHTMLElement(n, attrs)
+            insertionMode = .inRow
+        case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            insertHTMLElement("tr", [])
+            insertionMode = .inRow
+            processInRow(token)
+        case .endTag(let n) where n == "tbody" || n == "tfoot" || n == "thead":
+            popUntil(n)
+            insertionMode = .inTable
+        case .character(let text):
+            insertionMode = .inTable
+            processInTable(token)
+        default:
+            insertionMode = .inTable
+            processInTable(token)
+        }
+    }
+
+    /// The in-row insertion mode (§13.2.6.4.9, the parts that apply).
+    mutating func processInRow(_ token: Token) {
+        switch token {
+        case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            insertHTMLElement(n, attrs)
+            insertionMode = .inCell
+        case .endTag(let n) where n == "tr":
+            popUntil("tr")
+            insertionMode = .inTableBody
+        case .character(let text):
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        default:
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        }
+    }
+
+    /// The in-cell insertion mode (§13.2.6.4.10, the parts that apply).
+    mutating func processInCell(_ token: Token) {
+        switch token {
+        case .endTag(let n) where n == "td" || n == "th":
+            popUntil(n)
+            insertionMode = .inRow
+        case .character(let text):
+            insertText(text)
+        default:
+            insertionMode = .inRow
+            processInRow(token)
+        }
+    }
+
+    /// Pop the stack up to and including the element with this name
+    /// (§13.2.6.2's "pop the current node off the stack of open elements"
+    /// until the named element).
+    mutating func popUntil(_ name: String) {
+        if let index = openElements.lastIndex(where: { $0.localName == name }) {
+            openElements.removeLast(openElements.count - index)
+        }
+    }
+
+    /// Whether the stack of open elements has an element with this name in
+    /// scope (§13.2.5.12's "has an element in scope"). The tableScope flag
+    /// adds the table-specific scope boundaries.
+    func hasInScope(_ name: String, tableScope: Bool = false) -> Bool {
+        for element in openElements.reversed() {
+            if element.localName == name { return true }
+            if tableScope {
+                if isSpecial(element) || element.localName == "html" || element.localName == "table" {
+                    return false
+                }
+            } else {
+                if isSpecial(element) { return false }
+            }
+        }
+        return false
     }
 }
