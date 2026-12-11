@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 825/1,792 cases (46.0%); template.dat is 53/111. `</template>` now pops the stack of open elements back to the template element, fixing the body placement after a head-template. The stack of template insertion modes and template-in-head are in place. CDATA inside SVG/MathML is text. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the remaining template fixtures (post-template content, table-template foster parenting), then surgical foster parenting, then M4.
+- **Last done:** tree builder at 830/1,792 cases (46.3%). Surgical foster parenting for misnested in-body text is in place (§13.2.6.5) — applied only in the in-body mode when the current node is a table section, so the table insertion modes are unaffected. The stack of template insertion modes, template-in-head, `</template>` popping back to the template, and CDATA inside SVG/MathML are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** foster parenting for misnested in-body elements, then the foreign content insertion mode, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
