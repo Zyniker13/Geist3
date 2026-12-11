@@ -462,8 +462,8 @@ extension TreeBuilder {
 
     /// Adjust a token's attributes for a foreign namespace (§13.2.6.5's
     /// "adjust MathML attributes" and "adjust SVG attributes"). The MathML
-    /// adjustment lowercases then case-fixes specific names; the SVG
-    /// adjustment fixes the camelCase attribute names.
+    /// adjustment case-fixes specific names; the SVG adjustment fixes the
+    /// camelCase attribute names from the spec's table.
     func adjustForeignAttributes(_ attrs: [Attribute], namespace: Namespace) -> [Attribute] {
         switch namespace {
         case .mathML:
@@ -475,10 +475,83 @@ extension TreeBuilder {
                 }
                 return attr
             }
+        case .svg:
+            // "adjust SVG attributes": the table maps the lowercase name to
+            // the element's camelCase name.
+            return attrs.map { attr in
+                if let adjusted = Self.svgAttributeAdjustments[attr.name.lowercased()] {
+                    return Attribute(namespace: attr.namespace, name: adjusted, value: attr.value)
+                }
+                return attr
+            }
         default:
             return attrs
         }
     }
+
+    /// The SVG attribute adjustment table (§13.2.6.5's "adjust SVG
+    /// attributes"): the lowercase attribute name on the token maps to the
+    /// element's camelCase attribute name.
+    static let svgAttributeAdjustments: [String: String] = [
+        "attributename": "attributeName",
+        "attributetype": "attributeType",
+        "basefrequency": "baseFrequency",
+        "baseprofile": "baseProfile",
+        "calcmode": "calcMode",
+        "clippathunits": "clipPathUnits",
+        "diffuseconstant": "diffuseConstant",
+        "edgemode": "edgeMode",
+        "filterunits": "filterUnits",
+        "glyphref": "glyphRef",
+        "gradienttransform": "gradientTransform",
+        "gradientunits": "gradientUnits",
+        "kernelmatrix": "kernelMatrix",
+        "kernelunitlength": "kernelUnitLength",
+        "keypoints": "keyPoints",
+        "keysplines": "keySplines",
+        "keytimes": "keyTimes",
+        "lengthadjust": "lengthAdjust",
+        "limitingconeangle": "limitingConeAngle",
+        "markerheight": "markerHeight",
+        "markerunits": "markerUnits",
+        "markerwidth": "markerWidth",
+        "maskcontentunits": "maskContentUnits",
+        "maskunits": "maskUnits",
+        "numoctaves": "numOctaves",
+        "pathlength": "pathLength",
+        "patterncontentunits": "patternContentUnits",
+        "patterntransform": "patternTransform",
+        "patternunits": "patternUnits",
+        "pointsatx": "pointsAtX",
+        "pointsaty": "pointsAtY",
+        "pointsatz": "pointsAtZ",
+        "preservealpha": "preserveAlpha",
+        "preserveaspectratio": "preserveAspectRatio",
+        "primitiveunits": "primitiveUnits",
+        "refx": "refX",
+        "refy": "refY",
+        "repeatcount": "repeatCount",
+        "repeatdur": "repeatDur",
+        "requiredextensions": "requiredExtensions",
+        "requiredfeatures": "requiredFeatures",
+        "specularconstant": "specularConstant",
+        "specularexponent": "specularExponent",
+        "spreadmethod": "spreadMethod",
+        "startoffset": "startOffset",
+        "stddeviation": "stdDeviation",
+        "stitchtiles": "stitchTiles",
+        "surfacescale": "surfaceScale",
+        "systemlanguage": "systemLanguage",
+        "tablevalues": "tableValues",
+        "targetx": "targetX",
+        "targety": "targetY",
+        "textlength": "textLength",
+        "viewbox": "viewBox",
+        "viewtarget": "viewTarget",
+        "xchannelselector": "xChannelSelector",
+        "ychannelselector": "yChannelSelector",
+        "zoomandpan": "zoomAndPan",
+    ]
 
     // MARK: - The adoption agency algorithm (§13.2.6.4.5's "an end tag
     // whose tag name is ...", the formatting elements)
