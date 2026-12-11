@@ -1207,14 +1207,14 @@ extension Tokenizer {
                 currentEndTagSkipName = scriptEndTagName
                 state = .endTagSkipToClose
             } else {
-                flushScriptEndTagAsText()
+                flushScriptEndTagAsText(then: c)
             }
         case "/":
             if scriptEndTagName == "script" {
                 currentEndTagSkipName = scriptEndTagName
                 state = .endTagSkipToClose
             } else {
-                flushScriptEndTagAsText()
+                flushScriptEndTagAsText(then: c)
             }
         case ">":
             if scriptEndTagName == "script" {
@@ -1222,25 +1222,26 @@ extension Tokenizer {
                 scriptEndTagName = ""
                 state = .data
             } else {
-                flushScriptEndTagAsText()
+                flushScriptEndTagAsText(then: c)
             }
         default:
             if isASCIILetter(c) {
                 scriptEndTagName += c.lowercased()
                 scriptEndTagNameOriginal.append(c)
             } else {
-                flushScriptEndTagAsText()
+                flushScriptEndTagAsText(then: c)
             }
         }
     }
 
-    /// Emit the buffered "</name..." as text (the end tag was not
-    /// "script"), then continue in the script data state. The name is
-    /// emitted with its original case (§13.2.5.17).
-    mutating func flushScriptEndTagAsText() {
+    /// Emit the buffered "</name..." plus the character that ended the name
+    /// as text (the end tag was not "script"), then continue in the script
+    /// data state (§13.2.5.17). The name is emitted with its original case.
+    mutating func flushScriptEndTagAsText(then c: Character) {
         emitText("<")
         emitText("/")
         emitText(scriptEndTagNameOriginal)
+        emitText(String(c))
         scriptEndTagName = ""
         scriptEndTagNameOriginal = ""
         state = .scriptData
