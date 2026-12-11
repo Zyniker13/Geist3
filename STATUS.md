@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 941/1,792 cases (52.5%); entities01 is 74/75 and the tokenizer is at 6,733/6,824 tokens. Tag names are now lowercased as they are built (§13.2.5.7). A numeric character reference with no digits emits the `&#` as text. The heading end-tag rule, the after-body comment at html, the self-closing foreign elements, and "reconstruct the active formatting elements" are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
-- **Next step:** the deep adoption agency cases (nested formatting elements), then M4.
+- **Last done:** tree builder at 942/1,792 cases (52.6%). A second body start tag now merges its attributes into the body element (§13.2.6.4.5). Tag names are lowercased as they are built. A numeric character reference with no digits emits the `&#` as text. The heading end-tag rule, the after-body comment at html, the self-closing foreign elements, and "reconstruct the active formatting elements" are all in place. The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table and template insertion modes, void elements, the in-body structural rules, the adoption agency, foreign content namespaces and integration points, and implied head/body at EOF (2026-12-11).
+- **Next step:** the incomplete-tag-at-EOF cases, the foster parenting for foreign content in tables, and the deep adoption agency cases, then M4.
 - **Blocked on:** nothing.
 
 ## Pass counts (2026-12-11)
