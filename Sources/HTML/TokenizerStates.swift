@@ -111,6 +111,7 @@ extension Tokenizer {
             // End tags take no attributes: skip to a state that only
             // looks for ">" (§13.2.5.7's end-tag path).
             if isEndTag {
+                recordError("end-tag-with-attributes")
                 state = .endTagSkipToClose
             } else {
                 state = .beforeAttributeName
