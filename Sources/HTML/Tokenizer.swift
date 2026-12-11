@@ -27,6 +27,9 @@ struct InputStream {
     var currentLine: Int { line }
     /// The 1-based column of the current position.
     var currentColumn: Int { column }
+    /// The 0-based position of the current character (for deduplicating
+    /// input-stream errors across a reconsume).
+    var currentPosition: Int { position }
 
     @discardableResult
     mutating func consume() -> Character? {
@@ -200,6 +203,34 @@ struct Tokenizer {
                                 column: stream.currentColumn))
     }
 
+    /// The stream position of the last input-stream error reported, so a
+    /// reconsume does not report the same position twice.
+    var lastInputStreamErrorPosition = -1
+
+    /// Report the input stream's control-character and noncharacter parse
+    /// errors (§13.2.3.2) for the code point about to be consumed, once
+    /// per position.
+    mutating func reportInputStreamErrorIfNeeded(_ c: Character) {
+        let position = stream.currentPosition
+        if position == lastInputStreamErrorPosition { return }
+        let v = c.unicodeScalars.first!.value
+        // A control that is not ASCII whitespace (tab, LF, FF, CR, space)
+        // and not NUL.
+        let isControlNotWhitespaceNotNUL =
+            (v < 0x20 && v != 0x00 && v != 0x09 && v != 0x0A && v != 0x0C && v != 0x0D)
+            || (v >= 0x7F && v <= 0x9F)
+        if isControlNotWhitespaceNotNUL {
+            lastInputStreamErrorPosition = position
+            recordError("control-character-in-input-stream")
+            return
+        }
+        // A noncharacter (a parse error, kept as-is).
+        if NumericCharacterReferences.isNoncharacter(v) {
+            lastInputStreamErrorPosition = position
+            recordError("noncharacter-in-input-stream")
+        }
+    }
+
     init(_ string: String) {
         stream = InputStream(string)
     }
@@ -315,6 +346,11 @@ struct Tokenizer {
 
     /// One step of the state machine at code point `c` (consumes it).
     mutating func step(_ c: Character) {
+        // The input stream reports control-character-in-input-stream for
+        // control code points that are not ASCII whitespace and not NUL
+        // (§13.2.3.2). The tokenizer sees the raw input, so it reports
+        // them here, once per position (reconsume does not double-report).
+        reportInputStreamErrorIfNeeded(c)
         switch state {
         case .data:
             stepData(c)
