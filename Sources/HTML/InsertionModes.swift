@@ -452,6 +452,16 @@ extension TreeBuilder {
                 generateImpliedEndTags()
                 if popUntilP() { /* closed the p */ }
             }
+            // Foster parenting (§13.2.6.5): when the current node is a table
+            // section, the element is misnested in a table and is inserted
+            // before the table instead of inside it.
+            if let top = openElements.last, isTableSection(top) {
+                let el = Element(namespace: .html, localName: name)
+                el.attributes = attrs
+                fosterParent(.element(el), before: top)
+                if !isVoid(name) { openElements.append(el) }
+                return
+            }
             insertHTMLElement(name, attrs)
             return
         }
