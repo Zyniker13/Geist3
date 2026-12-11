@@ -56,8 +56,11 @@ public enum HTMLParser {
         for scalar in string.unicodeScalars {
             if pendingCR {
                 pendingCR = false
-                if scalar.value == 0x0A { continue } // CRLF: skip the LF
-                out.append(Unicode.Scalar(0x0A))
+                // A lone CR becomes LF; a CRLF becomes a single LF (the LF
+                // of the pair is consumed here, not appended again below).
+                if scalar.value != 0x0A {
+                    out.append(Unicode.Scalar(0x0A))
+                }
             }
             if scalar.value == 0x0D {
                 pendingCR = true
