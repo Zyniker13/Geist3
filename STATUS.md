@@ -1,9 +1,9 @@
 # Status
 
 - **Current milestone:** M3 (tree construction)
-- **Last done:** tree builder at 437/1,792 cases (24.4%). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes (in-table, in-table-body, in-row, in-cell), void elements, the in-body structural rules, and implied head/body at EOF. The byte-array parse path is wired to the decoder and tree builder (2026-12-11).
-- **Next step:** the larger named algorithms — foreign content (SVG/MathML), templates, and the adoption agency algorithm — then M4 (fragments and scripting).
-- **Blocked on:** nothing.
+- **Last done:** tree builder at 439/1,792 cases (24.5%). The builder handles the initial/before-HTML/before-head/in-head/after-head/in-body/text modes, the table insertion modes, void elements, the in-body structural rules, the list of active formatting elements with the adoption agency algorithm scaffold, and implied head/body at EOF (2026-12-11).
+- **Next step:** complete the adoption agency algorithm's final insertion (needs the full spec text — the fetched snapshot is truncated), then foreign content (SVG/MathML) and templates, then M4.
+- **Blocked on:** nothing (the adoption agency's final steps need a complete spec fetch).
 
 ## Pass counts (2026-12-11)
 
