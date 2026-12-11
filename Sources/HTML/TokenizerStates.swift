@@ -420,13 +420,14 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ":
             state = .beforeDoctypeName
         case ">":
+            recordError("missing-doctype-name")
             emitDoctype(name: nil, publicIdentifier: nil, systemIdentifier: nil,
                         correct: false)
             state = .data
         default:
-            // Missing whitespace before the name is a parse error but does
-            // not affect the token's correctness (the test's `correct`
-            // flag tracks EOF and malformed identifiers).
+            // Missing whitespace before the name: a parse error, but it
+            // does not affect the token's correctness.
+            recordError("missing-whitespace-before-doctype-name")
             // The character was already consumed: start the name with it.
             state = .doctypeName
             var n = ""
@@ -443,9 +444,14 @@ extension Tokenizer {
         case "\t", "\n", "\u{0C}", "\r", " ":
             return
         case ">":
+            recordError("missing-doctype-name")
             emitDoctype(name: nil, publicIdentifier: nil, systemIdentifier: nil,
                         correct: false)
             state = .data
+        case "\u{00}":
+            recordError("unexpected-null-character")
+            state = .doctypeName
+            doctypeName = "\u{FFFD}"
         default:
             // The character was already consumed: start the name with it.
             state = .doctypeName
@@ -466,6 +472,11 @@ extension Tokenizer {
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
+        case "\u{00}":
+            recordError("unexpected-null-character")
+            var n = doctypeName ?? ""
+            n.append("\u{FFFD}")
+            doctypeName = n.lowercased()
         default:
             var n = doctypeName ?? ""
             appendReplacingNUL(c, to: &n)
@@ -495,7 +506,9 @@ extension Tokenizer {
                     return
                 }
             }
-            // Unexpected character: parse error, ignore until ">".
+            // Unexpected character: invalid-character-sequence-after-
+            // doctype-name parse error, ignore until ">".
+            recordError("invalid-character-sequence-after-doctype-name")
             while let c = stream.current, c != ">" { stream.consume() }
             if stream.current == ">" { stream.consume() }
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
@@ -528,10 +541,12 @@ extension Tokenizer {
             doctypePublic = ""
             state = .doctypePublicIdentifierSingleQuoted
         case ">":
+            recordError("missing-doctype-public-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
         default:
+            recordError("missing-quote-before-doctype-public-identifier")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data

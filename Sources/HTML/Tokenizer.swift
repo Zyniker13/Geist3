@@ -9,6 +9,11 @@
 struct InputStream {
     private var chars: [Character]
     private var position: Int = 0
+    /// The 1-based line and column of the current position. The spec
+    /// tracks these as the parser walks the input; a line feed resets the
+    /// column.
+    private var line = 1
+    private var column = 1
 
     init(_ string: String) {
         chars = Array(string)
@@ -18,11 +23,23 @@ struct InputStream {
         position < chars.count ? chars[position] : nil
     }
 
+    /// The 1-based line of the current position.
+    var currentLine: Int { line }
+    /// The 1-based column of the current position.
+    var currentColumn: Int { column }
+
     @discardableResult
     mutating func consume() -> Character? {
         guard position < chars.count else { return nil }
-        defer { position += 1 }
-        return chars[position]
+        let c = chars[position]
+        position += 1
+        if c == "\n" {
+            line += 1
+            column = 1
+        } else {
+            column += 1
+        }
+        return c
     }
 
     func peek(_ n: Int = 0) -> Character? {
@@ -30,9 +47,12 @@ struct InputStream {
         return i < chars.count ? chars[i] : nil
     }
 
-    /// Advance the position by `n` code points (clamped to the end).
+    /// Advance the position by `n` code points (clamped to the end),
+    /// updating the line and column.
     mutating func advance(by n: Int) {
-        position = min(position + n, chars.count)
+        for _ in 0..<n where position < chars.count {
+            _ = consume()
+        }
     }
 
     /// Step the position back by one code point (the spec's "reconsume":
@@ -160,6 +180,16 @@ struct Tokenizer {
     /// length, for the attribute rule's semicolon check.
     var namedReferenceName: String = ""
     var namedReferenceNameLength: Int = 0
+    /// The parse errors collected so far, each with its spec code and the
+    /// 1-based line and column where it was detected (§13.2.5's parse
+    /// errors).
+    var errors: [ParseError] = []
+
+    /// Record a parse error at the current position.
+    mutating func recordError(_ code: String) {
+        errors.append(ParseError(code: code, line: stream.currentLine,
+                                column: stream.currentColumn))
+    }
 
     init(_ string: String) {
         stream = InputStream(string)
@@ -181,6 +211,12 @@ struct Tokenizer {
         }
         flushAtEOF()
         return mergeCharacters(tokens)
+    }
+
+    /// Tokenize and return both the tokens and the parse errors.
+    mutating func tokenizeWithErrors() -> ([Token], [ParseError]) {
+        let tokens = tokenize()
+        return (tokens, errors)
     }
 
     /// End of input: flush any buffered RCDATA/RAWTEXT end tag as text
@@ -224,7 +260,9 @@ struct Tokenizer {
             emitTag()
         case .bogusComment, .comment, .commentStart, .commentStartDash,
              .commentEnd, .commentEndDash, .commentEndBang:
-            // An unclosed comment: emit what was collected.
+            // An unclosed comment: eof-in-comment parse error, emit what
+            // was collected.
+            recordError("eof-in-comment")
             emitComment(currentComment)
         case .doctype, .beforeDoctypeName, .doctypeName, .afterDoctypeName,
              .beforeDoctypePublicIdentifier, .doctypePublicIdentifierDoubleQuoted,
@@ -232,7 +270,9 @@ struct Tokenizer {
              .betweenDoctypePublicAndSystemIdentifiers, .beforeDoctypeSystemIdentifier,
              .doctypeSystemIdentifierDoubleQuoted, .doctypeSystemIdentifierSingleQuoted,
              .afterDoctypeSystemIdentifier:
-            // An unclosed doctype: emit it as incorrect.
+            // An unclosed doctype: eof-in-doctype parse error, emit it as
+            // incorrect.
+            recordError("eof-in-doctype")
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
         default:
