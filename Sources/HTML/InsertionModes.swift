@@ -484,6 +484,13 @@ extension TreeBuilder {
     /// A start tag in the in-body mode (§13.2.6.4.5's "a start tag whose
     /// tag name is ..."). The structural rules close open elements first.
     mutating func processInBodyStartTag(_ name: String, _ attrs: [Attribute], selfClosing: Bool = false) {
+        // An html start tag in the in-body mode (§13.2.6.4.5's "anything
+        // else" path) is a parse error and is ignored: there is only ever
+        // one html element in a document, and it is already on the stack.
+        if name == "html", openElements.contains(where: { $0.localName == "html" }) {
+            recordTreeError("unexpected-html-start-tag-in-body")
+            return
+        }
         // "A start tag whose tag name is one of rb, rtc, rp, rt"
         // (§13.2.6.4.5): if the stack has a ruby element in scope, generate
         // implied end tags; if the current node is not now a ruby element,
@@ -716,6 +723,13 @@ extension TreeBuilder {
     /// Insert an HTML element (§13.2.6.2's "insert an HTML element") and
     /// push it onto the stack of open elements.
     mutating func insertHTMLElement(_ name: String, _ attrs: [Attribute]) {
+        // An html start tag outside the "before html" mode (§13.2.6.4's
+        // "anything else" and the table/select/frameset modes) is ignored
+        // when an html element is already in the stack of open elements:
+        // there is only ever one html element in a document.
+        if name == "html", openElements.contains(where: { $0.localName == "html" }) {
+            return
+        }
         let el = Element(namespace: .html, localName: name)
         el.attributes = attrs
         appendChildToCurrent(.element(el))
@@ -1423,6 +1437,12 @@ extension TreeBuilder {
         case .character(let text): insertText(text)
         case .comment(let data): insertElementComment(data)
         case .startTag(let name, let attrs, _):
+            // An html start tag is ignored when an html element is already
+            // in the stack of open elements: there is only ever one html
+            // element in a document (§13.2.6.4).
+            if name == "html", openElements.contains(where: { $0.localName == "html" }) {
+                return
+            }
             let el = Element(namespace: .html, localName: name)
             el.attributes = attrs
             appendChildToCurrent(.element(el))
