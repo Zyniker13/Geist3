@@ -846,12 +846,13 @@ extension TreeBuilder {
                 activeFormattingElements.append(.element(newElement))
             }
             // Replace the formatting element with the clone in the stack,
-            // immediately below the furthest block.
+            // immediately below the furthest block, so the furthest block
+            // remains the current node for subsequent siblings (§13.2.6.4.5).
             if let fi = openElements.firstIndex(where: { $0 === formattingElement }) {
                 openElements.remove(at: fi)
             }
             let fbIndex = openElements.firstIndex(where: { $0 === furthestBlock }) ?? openElements.count
-            openElements.insert(newElement, at: fbIndex + 1)
+            openElements.insert(newElement, at: fbIndex)
             return
         }
     }
