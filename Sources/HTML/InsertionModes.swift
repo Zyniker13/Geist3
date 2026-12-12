@@ -710,11 +710,18 @@ extension TreeBuilder {
             processInBodyStartTag(name, attrs, selfClosing: selfClosing)
             return
         }
-        // A pre, listing, table, iframe, textarea, noembed, noframes, or xmp
-        // start tag sets the frameset-ok flag to "not ok" (§13.2.6.4.5).
+        // A start tag that sets the frameset-ok flag to "not ok"
+        // (§13.2.6.4.5): body, li, dd, dt, button, applet, marquee, object,
+        // area, br, embed, img, keygen, wbr, pre, listing, table, iframe,
+        // textarea, noembed, noframes, xmp, form, select, and the others
+        // listed by the spec. (input sets it only when not hidden, handled
+        // separately.)
         switch name {
-        case "pre", "listing", "table", "iframe", "textarea", "noembed",
-             "noframes", "xmp":
+        case "body", "li", "dd", "dt", "button", "applet", "marquee",
+             "object", "area", "br", "embed", "img", "keygen", "wbr",
+             "pre", "listing", "table", "iframe", "textarea", "noembed",
+             "noframes", "xmp", "form", "select", "basefont", "bgsound",
+             "frame", "hr", "image", "plaintext":
             framesetOk = false
         default:
             break

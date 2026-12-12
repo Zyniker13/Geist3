@@ -25,6 +25,11 @@ struct TreeConstructionRealConformanceTests {
                 if actual == c.document {
                     matched += 1
                 } else {
+                    if ProcessInfo.processInfo.environment["DEBUGT"] == url.lastPathComponent {
+                        print("DEBUGT case \(i+1): INPUT=\(c.data.prefix(70))")
+                        print("DEBUGT EXPECTED=\(c.document.replacingOccurrences(of: "\n", with: " | ").prefix(240))")
+                        print("DEBUGT ACTUAL=\(actual.replacingOccurrences(of: "\n", with: " | ").prefix(240))")
+                    }
                     let key = "tree-construction/\(url.lastPathComponent): case \(i + 1): tree construction not implemented (M3)"
                     if !expected.contains(key) {
                         unlistedFailures.append(key)
