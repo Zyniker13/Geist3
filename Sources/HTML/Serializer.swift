@@ -350,7 +350,7 @@ public struct Serializer: Sendable {
 
     /// Whether a character token's text begins with ASCII whitespace.
     func hasLeadingWhitespace(_ text: String) -> Bool {
-        guard let first = text.first else { return false }
+        guard let first = text.unicodeScalars.first else { return false }
         return first == " " || first == "\t" || first == "\n" || first == "\r" || first == "\u{0C}"
     }
 
@@ -467,22 +467,36 @@ public struct Serializer: Sendable {
     }
 
     private func stripWhitespaceText(_ text: String) -> String {
-        // strip_whitespace removes leading and trailing ASCII whitespace.
-        func isWS(_ c: Character) -> Bool {
+        // strip_whitespace collapses each run of consecutive ASCII whitespace
+        // to a single space (the html5lib serializer's behavior): a leading,
+        // trailing, or inner whitespace run becomes one space. The text is
+        // iterated by Unicode scalar so that the CR LF grapheme cluster is
+        // seen as two whitespace scalars.
+        func isWS(_ c: Unicode.Scalar) -> Bool {
             c == " " || c == "\t" || c == "\n" || c == "\r" || c == "\u{0C}"
         }
-        var t = text
-        while let first = t.first, isWS(first) { t.removeFirst() }
-        while let last = t.last, isWS(last) { t.removeLast() }
-        return t
+        var result = ""
+        var inRun = false
+        for scalar in text.unicodeScalars {
+            if isWS(scalar) {
+                if !inRun {
+                    result.append(" ")
+                    inRun = true
+                }
+            } else {
+                result.unicodeScalars.append(scalar)
+                inRun = false
+            }
+        }
+        return result
     }
 
     private func stripTrailing(_ s: String) -> String {
-        func isWS(_ c: Character) -> Bool {
+        func isWS(_ c: Unicode.Scalar) -> Bool {
             c == " " || c == "\t" || c == "\n" || c == "\r" || c == "\u{0C}"
         }
-        var r = s
-        while let last = r.last, isWS(last) { r.removeLast() }
-        return r
+        var scalars = Array(s.unicodeScalars)
+        while let last = scalars.last, isWS(last) { scalars.removeLast() }
+        return String(String.UnicodeScalarView(scalars))
     }
 }

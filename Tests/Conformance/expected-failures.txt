@@ -8698,7 +8698,7 @@ tree-construction/webkit02.dat: case 46: tree construction not implemented (M3)
 tree-construction/webkit02.dat: case 47: tree construction not implemented (M3)
 tree-construction/webkit02.dat: case 48: tree construction not implemented (M3)
 tree-construction/webkit02.dat: case 49: tree construction not implemented (M3)
-# Serializer cases the M5 serializer does not handle yet (optional-tag omission edge cases, meta-charset injection).
+# Serializer cases the M5 serializer does not handle yet (meta-charset injection and intricate optional-tag edge cases).
 # Remove a line only when the serializer (M5) handles the case.
 serializer/injectmeta.test: no encoding: serializer mismatch (M5)
 serializer/injectmeta.test: empytag head: serializer mismatch (M5)
@@ -8726,7 +8726,5 @@ serializer/optionaltags.test: td end-tag followed by th start-tag: serializer mi
 serializer/optionaltags.test: th end-tag followed by th start-tag: serializer mismatch (M5)
 serializer/optionaltags.test: th end-tag followed by td start-tag: serializer mismatch (M5)
 serializer/options.test: minimize_boolean_attributes=false with empty value: serializer mismatch (M5)
-serializer/whitespace.test: bare text with leading spaces: serializer mismatch (M5)
 serializer/whitespace.test: bare text with trailing spaces: serializer mismatch (M5)
-serializer/whitespace.test: bare text with inner spaces: serializer mismatch (M5)
 serializer/whitespace.test: text within <pre>, with inner markup: serializer mismatch (M5)
