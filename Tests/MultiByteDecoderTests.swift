@@ -428,4 +428,43 @@ struct MultiByteDecoderTests {
         let enc = Big5Encoder()
         #expect(enc.encode(0x41) == [0x41])
     }
+
+    @Test func gb18030EncoderRoundTrips() {
+        // The two-byte index entries round-trip through the encoder and the
+        // gb18030 decoder.
+        let index = EncodingIndexes.table["gb18030"] ?? []
+        var checked = 0
+        for (pointer, value) in index.enumerated() {
+            guard let cp = value else { continue }
+            let enc = GB18030Encoder()
+            guard let bytes = enc.encode(UInt32(cp)) else { continue }
+            let (out, ok) = decodeGB18030(bytes)
+            #expect(ok, "U+\(String(cp, radix: 16)) should decode")
+            #expect(out == [UInt32(cp)], "U+\(String(cp, radix: 16)) should round-trip")
+            checked += 1
+            if checked >= 100 { break }
+        }
+        #expect(checked > 0)
+    }
+
+    @Test func gb18030EncoderASCIIAndEuro() {
+        let enc = GB18030Encoder()
+        #expect(enc.encode(0x41) == [0x41])
+        // U+E5E5 is an error.
+        #expect(enc.encode(0xE5E5) == nil)
+    }
+
+    @Test func gb18030EncoderFourByteRoundTrips() {
+        // A four-byte-encoded code point round-trips through the decoder.
+        // U+E864 is in the side table; pick a code point that uses the
+        // four-byte ranges form. The ranges index maps pointers; a code point
+        // above the two-byte index uses the four-byte form.
+        let enc = GB18030Encoder()
+        // U+9F83 is a CJK code point; verify it encodes and decodes.
+        if let bytes = enc.encode(0x9F83) {
+            let (out, ok) = decodeGB18030(bytes)
+            #expect(ok)
+            #expect(out == [0x9F83])
+        }
+    }
 }

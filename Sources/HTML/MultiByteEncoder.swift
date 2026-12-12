@@ -138,3 +138,82 @@ struct Big5Encoder {
         return [leading, UInt8(trailing + offset)]
     }
 }
+
+/// The gb18030 encoder (§10.2.2 of the Encoding Standard), which is also the
+/// GBK encoder (§10.1.2: "GBK's encoder is gb18030's encoder with its
+/// is GBK set to true").
+///
+/// ASCII is itself; U+E5E5 is an error; the asymmetric side table maps a few
+/// private-use code points to fixed bytes; otherwise the code point's pointer
+/// in index gb18030 gives the two bytes, or — when is GBK is false — the
+/// four-byte form via the index gb18030 ranges pointer.
+struct GB18030Encoder {
+    private let index: [Int?]
+    private let ranges: [[Int]]
+    /// The is GBK flag: when true (the GBK encoder), U+20AC maps to 0x80 and
+    /// code points outside the two-byte index are errors rather than four-byte
+    /// sequences.
+    private let isGBK: Bool
+
+    init(isGBK: Bool = false) {
+        index = EncodingIndexes.table["gb18030"] ?? []
+        ranges = EncodingIndexes.ranges
+        self.isGBK = isGBK
+    }
+
+    /// The asymmetric encoder table (§10.2.2): private-use code points to
+    /// fixed two-byte sequences.
+    private static let sideTable: [UInt32: [UInt8]] = [
+        0xE78D: [0xA6, 0xD9], 0xE78E: [0xA6, 0xDA], 0xE78F: [0xA6, 0xDB],
+        0xE790: [0xA6, 0xDC], 0xE791: [0xA6, 0xDD], 0xE792: [0xA6, 0xDE],
+        0xE793: [0xA6, 0xDF], 0xE794: [0xA6, 0xEC], 0xE795: [0xA6, 0xED],
+        0xE796: [0xA6, 0xF3], 0xE81E: [0xFE, 0x59], 0xE826: [0xFE, 0x61],
+        0xE82B: [0xFE, 0x66], 0xE82C: [0xFE, 0x67], 0xE832: [0xFE, 0x6D],
+        0xE843: [0xFE, 0x7E], 0xE854: [0xFE, 0x90], 0xE864: [0xFE, 0xA0],
+    ]
+
+    /// The "index gb18030 ranges pointer for codePoint" algorithm.
+    private func rangesPointer(_ codePoint: UInt32) -> Int? {
+        if codePoint == 0xE7C7 { return 7457 }
+        // The last code point in the ranges index <= codePoint.
+        var offsetPointer = -1
+        var offsetCodePoint = -1
+        for range in ranges {
+            if range.count >= 2 && range[1] <= Int(codePoint) {
+                offsetPointer = range[0]
+                offsetCodePoint = range[1]
+            } else {
+                break
+            }
+        }
+        if offsetPointer < 0 { return nil }
+        return offsetPointer + Int(codePoint) - offsetCodePoint
+    }
+
+    func encode(_ codePoint: UInt32) -> [UInt8]? {
+        if codePoint < 0x80 {
+            return [UInt8(codePoint)]
+        }
+        if codePoint == 0xE5E5 { return nil }
+        if isGBK && codePoint == 0x20AC { return [0x80] }
+        if let bytes = Self.sideTable[codePoint] {
+            return bytes
+        }
+        if let pointer = indexPointer(for: codePoint, in: index) {
+            let leading = UInt8(pointer / 190 + 0x81)
+            let trailing = pointer % 190
+            let offset = trailing < 0x3F ? 0x40 : 0x41
+            return [leading, UInt8(trailing + offset)]
+        }
+        if isGBK { return nil }
+        // Four-byte form via the ranges pointer.
+        guard var pointer = rangesPointer(codePoint) else { return nil }
+        let byte1 = UInt8(pointer / (10 * 126 * 10) + 0x81)
+        pointer %= (10 * 126 * 10)
+        let byte2 = UInt8(pointer / (10 * 126) + 0x30)
+        pointer %= (10 * 126)
+        let byte3 = UInt8(pointer / 10 + 0x81)
+        let byte4 = UInt8(pointer % 10 + 0x30)
+        return [byte1, byte2, byte3, byte4]
+    }
+}
