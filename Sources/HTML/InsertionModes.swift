@@ -615,6 +615,13 @@ extension TreeBuilder {
     /// content is misnested (§13.2.6.5's "the appropriate place for
     /// inserting a node").
     mutating func insertTextInBody(_ text: String) {
+        // A character token that is not one of U+0009, U+000A, U+000C,
+        // U+000D, or U+0020 sets the frameset-ok flag to "not ok"
+        // (§13.2.6.4.5's character token rule).
+        if !text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                             || $0 == "\r" || $0 == " " }) {
+            framesetOk = false
+        }
         // Foster parenting (§13.2.6.5) applies to non-whitespace character
         // tokens misnested in a table; whitespace-only text stays in the
         // table (§13.2.6.4.7's whitespace character tokens).
@@ -703,6 +710,15 @@ extension TreeBuilder {
             processInBodyStartTag(name, attrs, selfClosing: selfClosing)
             return
         }
+        // A pre, listing, table, iframe, textarea, noembed, noframes, or xmp
+        // start tag sets the frameset-ok flag to "not ok" (§13.2.6.4.5).
+        switch name {
+        case "pre", "listing", "table", "iframe", "textarea", "noembed",
+             "noframes", "xmp":
+            framesetOk = false
+        default:
+            break
+        }
         // "A start tag whose tag name is html" in the in-body mode
         // (§13.2.6.4.5): parse error. If there is a template element on the
         // stack, ignore the token. Otherwise, merge the token's attributes
@@ -747,6 +763,11 @@ extension TreeBuilder {
             recordTreeError("unexpected-start-tag-frameset-in-body")
             if openElements.count <= 1 || openElements[1].localName != "body"
                 || openElements.contains(where: { $0.localName == "template" }) {
+                return
+            }
+            // If the frameset-ok flag is "not ok", ignore the token
+            // (§13.2.6.4.5).
+            if !framesetOk {
                 return
             }
             // Remove the body element from its parent and pop to the html

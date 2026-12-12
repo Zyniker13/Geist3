@@ -33,6 +33,12 @@ struct TreeBuilder {
     /// is ignored when this is non-null (and the parser is not parsing
     /// template contents).
     var formElementPointer: Element? = nil
+    /// The frameset-ok flag (§13.2.6.2): true while a frameset may still be
+    /// inserted. A `<pre>`, `<listing>`, `<table>`, `<iframe>`, `<textarea>`,
+    /// `<noembed>`, `<noframes>`, or `<xmp>` start tag, or a non-whitespace
+    /// character token, sets it to false; the in-body frameset and form start
+    /// tags ignore the token when it is false.
+    var framesetOk: Bool = true
     /// The parser's fragment context element (§13.4): when non-null, the
     /// parser is parsing an HTML fragment in the context of this element,
     /// and the "reset the insertion mode appropriately" steps and the
