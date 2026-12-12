@@ -1567,6 +1567,12 @@ extension TreeBuilder {
 
     mutating func handleEndTagInBody(_ name: String) {
         switch name {
+        case "br":
+            // "An end tag whose tag name is br" (§13.2.6.4.5): parse error,
+            // drop the attributes, and act as if this was a "br" start tag
+            // token with no attributes.
+            recordTreeError("unexpected-end-tag-br")
+            processInBodyStartTag("br", [])
         case "body":
             // "An end tag whose tag name is body": switch to after-body.
             insertionMode = .afterBody
