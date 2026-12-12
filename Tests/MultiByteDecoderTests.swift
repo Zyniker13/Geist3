@@ -133,4 +133,97 @@ struct MultiByteDecoderTests {
         let (_, ok) = decodeShiftJIS([0x90])
         #expect(!ok)
     }
+
+    /// Decode a byte run with the EUC-JP decoder.
+    private func decodeEUCJP(_ bytes: [UInt8]) -> ([UInt32], Bool) {
+        var dec = EUCJPDecoder()
+        var out: [UInt32] = []
+        var ok = true
+        var i = 0
+        loop: while i <= bytes.count {
+            let eof = i == bytes.count
+            let step = dec.decode(eof ? nil : bytes[i], eof: eof)
+            switch step {
+            case .codePoint(let cp): out.append(cp); i += 1
+            case .continueDecoding: i += 1
+            case .error: ok = false; i += 1
+            case .restoreThenError(let b): out.append(UInt32(b)); ok = false; i += 1
+            case .finished: break loop
+            }
+        }
+        return (out, ok)
+    }
+
+    @Test func eucjpASCIIPassesThrough() {
+        let (out, ok) = decodeEUCJP(Array("hello".utf8))
+        #expect(ok)
+        #expect(out.map { Character(Unicode.Scalar($0)!) } == Array("hello"))
+    }
+
+    @Test func eucjpTwoByteSequence() {
+        // 0xA4A2 is U+3042 (あ), the first Hiragana. Lead 0xA4, trail 0xA2:
+        // pointer = (0xA4-0xA1)*94 + 0xA2-0xA1 = 3*94 + 1 = 283.
+        let index = EncodingIndexes.table["jis0208"] ?? []
+        let expected = index.count > 283 ? index[283] : nil
+        let (out, ok) = decodeEUCJP([0xA4, 0xA2])
+        #expect(ok)
+        if let cp = expected {
+            #expect(out == [UInt32(cp)])
+        }
+    }
+
+    @Test func eucjpHalfwidthKatakana() {
+        // 0x8E 0xA1 is U+FF61 (｡).
+        let (out, ok) = decodeEUCJP([0x8E, 0xA1])
+        #expect(ok)
+        #expect(out == [0xFF61])
+    }
+
+    @Test func eucjpLoneLeadingByteAtEOFIsError() {
+        let (_, ok) = decodeEUCJP([0xA4])
+        #expect(!ok)
+    }
+
+    /// Decode a byte run with the Big5 decoder.
+    private func decodeBig5(_ bytes: [UInt8]) -> ([UInt32], Bool) {
+        var dec = Big5Decoder()
+        var out: [UInt32] = []
+        var ok = true
+        var i = 0
+        loop: while i <= bytes.count {
+            let eof = i == bytes.count
+            let step = dec.decode(eof ? nil : bytes[i], eof: eof)
+            switch step {
+            case .codePoint(let cp): out.append(cp); i += 1
+            case .continueDecoding: i += 1
+            case .error: ok = false; i += 1
+            case .restoreThenError(let b): out.append(UInt32(b)); ok = false; i += 1
+            case .finished: break loop
+            }
+        }
+        return (out, ok)
+    }
+
+    @Test func big5ASCIIPassesThrough() {
+        let (out, ok) = decodeBig5(Array("hello".utf8))
+        #expect(ok)
+        #expect(out.map { Character(Unicode.Scalar($0)!) } == Array("hello"))
+    }
+
+    @Test func big5TwoByteSequence() {
+        // 0xA4A4: lead 0xA4, trail 0xA4 (>=0x7F so offset 0x62):
+        // pointer = (0xA4-0x81)*157 + 0xA4-0x62 = 35*157 + 66 = 5561.
+        let index = EncodingIndexes.table["big5"] ?? []
+        let expected = index.count > 5561 ? index[5561] : nil
+        let (out, ok) = decodeBig5([0xA4, 0xA4])
+        #expect(ok)
+        if let cp = expected {
+            #expect(out == [UInt32(cp)])
+        }
+    }
+
+    @Test func big5LoneLeadingByteAtEOFIsError() {
+        let (_, ok) = decodeBig5([0xA4])
+        #expect(!ok)
+    }
 }

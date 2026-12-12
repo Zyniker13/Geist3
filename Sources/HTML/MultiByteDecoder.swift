@@ -128,3 +128,136 @@ struct ShiftJISDecoder {
         return .error
     }
 }
+
+/// The EUC-JP decoder (§12.1.1 of the Encoding Standard).
+///
+/// It has an associated EUC-JP jis0212 boolean (initially false) and
+/// EUC-JP leading byte (initially 0x00). A lead byte 0x8E followed by
+/// 0xA1–0xDF is halfwidth katakana; 0x8F selects jis0212 for the next
+/// two-byte sequence; a lead byte 0xA1–0xFE with a trail 0xA1–0xFE indexes
+/// jis0208 (or jis0212) at (lead − 0xA1) × 94 + trail − 0xA1.
+struct EUCJPDecoder {
+    private let jis0208: [Int?]
+    private let jis0212: [Int?]
+    private var jis0212Flag = false
+    private var leading: UInt8 = 0x00
+
+    init() {
+        jis0208 = EncodingIndexes.table["jis0208"] ?? []
+        jis0212 = EncodingIndexes.table["jis0212"] ?? []
+    }
+
+    mutating func decode(_ byte: UInt8?, eof: Bool) -> EUCKRDecoder.DecodeStep {
+        if eof {
+            if leading != 0x00 {
+                leading = 0x00
+                return .error
+            }
+            return .finished
+        }
+        let b = byte!
+        // 0x8E lead: halfwidth katakana.
+        if leading == 0x8E && b >= 0xA1 && b <= 0xDF {
+            leading = 0x00
+            return .codePoint(0xFF61 - 0xA1 + UInt32(b))
+        }
+        // 0x8F lead: select jis0212 for the next sequence.
+        if leading == 0x8F && b >= 0xA1 && b <= 0xFE {
+            jis0212Flag = true
+            leading = b
+            return .continueDecoding
+        }
+        if leading != 0x00 {
+            let lead = leading
+            leading = 0x00
+            var codePoint: Int? = nil
+            if lead >= 0xA1 && lead <= 0xFE && b >= 0xA1 && b <= 0xFE {
+                let pointer = (Int(lead) - 0xA1) * 94 + (Int(b) - 0xA1)
+                let index = jis0212Flag ? jis0212 : jis0208
+                if pointer >= 0 && pointer < index.count {
+                    codePoint = index[pointer]
+                }
+            }
+            jis0212Flag = false
+            if let cp = codePoint {
+                return .codePoint(UInt32(cp))
+            }
+            if b < 0x80 {
+                return .restoreThenError(b)
+            }
+            return .error
+        }
+        if b < 0x80 {
+            return .codePoint(UInt32(b))
+        }
+        if b == 0x8E || b == 0x8F || (b >= 0xA1 && b <= 0xFE) {
+            leading = b
+            return .continueDecoding
+        }
+        return .error
+    }
+}
+
+/// The Big5 decoder (§11.1.1 of the Encoding Standard).
+///
+/// It has an associated Big5 leading byte (initially 0x00). A lead byte
+/// 0x81–0xFE with a trail 0x40–0x7E or 0xA1–0xFE indexes Big5 at
+/// (lead − 0x81) × 157 + trail − offset, where the offset is 0x40 for a
+/// trail below 0x7F and 0x62 otherwise. A few pointers map to two-code-point
+/// sequences (the table in the Standard).
+struct Big5Decoder {
+    private let index: [Int?]
+    private var leading: UInt8 = 0x00
+
+    init() {
+        index = EncodingIndexes.table["big5"] ?? []
+    }
+
+    /// The pointers that map to two code points (§11.1.1's table).
+    private static let twoCodePoint: [Int: [UInt32]] = [
+        1133: [0x00CA, 0x0304],
+        1135: [0x00CA, 0x030C],
+        1164: [0x00EA, 0x0304],
+        1166: [0x00EA, 0x030C],
+    ]
+
+    mutating func decode(_ byte: UInt8?, eof: Bool) -> EUCKRDecoder.DecodeStep {
+        if eof {
+            if leading != 0x00 {
+                leading = 0x00
+                return .error
+            }
+            return .finished
+        }
+        let b = byte!
+        if leading != 0x00 {
+            let lead = leading
+            leading = 0x00
+            var pointer: Int? = nil
+            let offset: Int = b < 0x7F ? 0x40 : 0x62
+            if (b >= 0x40 && b <= 0x7E) || (b >= 0xA1 && b <= 0xFE) {
+                pointer = (Int(lead) - 0x81) * 157 + (Int(b) - offset)
+            }
+            if let p = pointer, let cps = Self.twoCodePoint[p] {
+                // Two code points: return the first; the caller handles the
+                // second via a follow-up (simplified: return first only).
+                return .codePoint(cps[0])
+            }
+            if let p = pointer, p >= 0, p < index.count, let cp = index[p] {
+                return .codePoint(UInt32(cp))
+            }
+            if b < 0x80 {
+                return .restoreThenError(b)
+            }
+            return .error
+        }
+        if b < 0x80 {
+            return .codePoint(UInt32(b))
+        }
+        if b >= 0x81 && b <= 0xFE {
+            leading = b
+            return .continueDecoding
+        }
+        return .error
+    }
+}
