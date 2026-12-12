@@ -6,13 +6,23 @@
 
 import Foundation
 
+/// A multi-byte decoder's one-step result, shared by every multi-byte
+/// decoder (§10–§13 of the Encoding Standard).
+///
+/// Every decoder in this file has a `decode(_:eof:)` method returning this,
+/// so `ByteStreamDecoder.decodeMultiByte` can drive any of them through the
+/// `MultiByteDecoding` protocol.
+protocol MultiByteDecoding {
+    mutating func decode(_ byte: UInt8?, eof: Bool) -> EUCKRDecoder.DecodeStep
+}
+
 /// The EUC-KR decoder (§13.1.1 of the Encoding Standard).
 ///
 /// It has an associated EUC-KR leading byte, initially 0x00. A byte in
 /// 0x81–0xFE is a leading byte; the next byte (0x41–0xFE, excluding 0x7F)
 /// completes it: the pointer is (leading − 0x81) × 190 + (byte − 0x41) into
 /// index euc-kr. An ASCII byte is itself; anything else is an error.
-struct EUCKRDecoder {
+struct EUCKRDecoder: MultiByteDecoding {
     private let index: [Int?]
     private var leading: UInt8 = 0x00
 
@@ -76,7 +86,7 @@ struct EUCKRDecoder {
 /// jis0208, with the EUDC range 8836–10715 mapping to U+E000–U+EFFD. A byte
 /// in 0xA1–0xDF is halfwidth katakana (U+FF61–U+FF9F). ASCII and 0x80 are
 /// themselves.
-struct ShiftJISDecoder {
+struct ShiftJISDecoder: MultiByteDecoding {
     private let index: [Int?]
     private var leading: UInt8 = 0x00
 
@@ -136,7 +146,7 @@ struct ShiftJISDecoder {
 /// 0xA1–0xDF is halfwidth katakana; 0x8F selects jis0212 for the next
 /// two-byte sequence; a lead byte 0xA1–0xFE with a trail 0xA1–0xFE indexes
 /// jis0208 (or jis0212) at (lead − 0xA1) × 94 + trail − 0xA1.
-struct EUCJPDecoder {
+struct EUCJPDecoder: MultiByteDecoding {
     private let jis0208: [Int?]
     private let jis0212: [Int?]
     private var jis0212Flag = false
@@ -205,7 +215,7 @@ struct EUCJPDecoder {
 /// (lead − 0x81) × 157 + trail − offset, where the offset is 0x40 for a
 /// trail below 0x7F and 0x62 otherwise. A few pointers map to two-code-point
 /// sequences (the table in the Standard).
-struct Big5Decoder {
+struct Big5Decoder: MultiByteDecoding {
     private let index: [Int?]
     private var leading: UInt8 = 0x00
 
@@ -272,7 +282,7 @@ struct Big5Decoder {
 /// through the gb18030-ranges index); a second byte 0x40–0x7E or 0x80–0xFE
 /// makes it a two-byte sequence indexed through the gb18030 index. A byte
 /// 0x80 alone is U+20AC (€).
-struct GB18030Decoder {
+struct GB18030Decoder: MultiByteDecoding {
     private let index: [Int?]
     private let ranges: [[Int]]
     private var first: UInt8 = 0x00
@@ -381,7 +391,7 @@ struct GB18030Decoder {
 /// error-recovery rule). The escape sequences switch the state: `ESC ( B`
 /// (ASCII), `ESC ( J` (Roman), `ESC ( I` (katakana), and `ESC $ B` / `ESC $ @`
 /// (the leading-byte state, whose two-byte sequences index jis0208).
-struct ISO2022JPDecoder {
+struct ISO2022JPDecoder: MultiByteDecoding {
     private let jis0208: [Int?]
 
     /// The decoder's state.

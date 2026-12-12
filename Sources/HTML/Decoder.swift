@@ -45,6 +45,29 @@ enum ByteStreamDecoder {
             if !UTF16Decoder.decode(bytes: Array(bytes[start...]), littleEndian: false, into: &scalars) {
                 errors.append("lone UTF-16 surrogate")
             }
+        case "euc-kr":
+            var d = EUCKRDecoder()
+            decodeMultiByte(Array(bytes[start...]), &d, into: &scalars, errors: &errors, name: used)
+        case "shift_jis":
+            var d = ShiftJISDecoder()
+            decodeMultiByte(Array(bytes[start...]), &d, into: &scalars, errors: &errors, name: used)
+        case "euc-jp":
+            var d = EUCJPDecoder()
+            decodeMultiByte(Array(bytes[start...]), &d, into: &scalars, errors: &errors, name: used)
+        case "big5":
+            var d = Big5Decoder()
+            decodeMultiByte(Array(bytes[start...]), &d, into: &scalars, errors: &errors, name: used)
+        case "gb18030", "gbk":
+            var d = GB18030Decoder()
+            decodeMultiByte(Array(bytes[start...]), &d, into: &scalars, errors: &errors, name: used)
+        case "iso-2022-jp":
+            var d = ISO2022JPDecoder()
+            decodeMultiByte(Array(bytes[start...]), &d, into: &scalars, errors: &errors, name: used)
+        case "replacement":
+            // The replacement decoder (§14.1.1): every byte is U+FFFD.
+            let replacements = [Unicode.Scalar](repeating: Unicode.Scalar(UInt32(0xFFFD))!, count: bytes[start...].count)
+            scalars.append(contentsOf: replacements)
+            errors.append("replacement encoding")
         default:
             // Legacy single-byte encodings (§9.1); unknown names decode
             // with the replacement encoder (every byte U+FFFD).
@@ -83,6 +106,40 @@ enum ByteStreamDecoder {
             "x-mac-cyrillic",
         ]
         return known.contains(lower) ? lower : nil
+    }
+
+    /// Decode a byte run with a multi-byte decoder (§10–§13 of the Encoding
+    /// Standard), appending each code point and recording an error for the
+    /// first decode error. `decoder` is any type with a
+    /// `decode(_:eof:) -> EUCKRDecoder.DecodeStep` method.
+    static func decodeMultiByte<D>(_ bytes: [UInt8], _ decoder: inout D,
+                                   into scalars: inout [Unicode.Scalar],
+                                   errors: inout [String], name: String) where D : MultiByteDecoding {
+        var i = 0
+        var hadError = false
+        loop: while i <= bytes.count {
+            let eof = i == bytes.count
+            let step = decoder.decode(eof ? nil : bytes[i], eof: eof)
+            switch step {
+            case .codePoint(let cp):
+                if let s = Unicode.Scalar(cp) { scalars.append(s) }
+                i += 1
+            case .continueDecoding:
+                i += 1
+            case .error:
+                hadError = true
+                i += 1
+            case .restoreThenError(let b):
+                if let s = Unicode.Scalar(UInt32(b)) { scalars.append(s) }
+                hadError = true
+                i += 1
+            case .finished:
+                break loop
+            }
+        }
+        if hadError {
+            errors.append("invalid sequence in \(name)")
+        }
     }
 
     /// Input-stream preprocessing (§13.2.3.2): every CR or CRLF becomes a
