@@ -726,6 +726,14 @@ extension TreeBuilder {
         default:
             break
         }
+        // An input start tag sets the frameset-ok flag to "not ok" unless it
+        // has a type attribute whose value is "hidden" (§13.2.6.4.5).
+        if name == "input" {
+            let type = attrs.first { $0.name == "type" }?.value.lowercased()
+            if type != "hidden" {
+                framesetOk = false
+            }
+        }
         // "A start tag whose tag name is html" in the in-body mode
         // (§13.2.6.4.5): parse error. If there is a template element on the
         // stack, ignore the token. Otherwise, merge the token's attributes
@@ -778,9 +786,15 @@ extension TreeBuilder {
                 return
             }
             // Remove the body element from its parent and pop to the html
-            // element, then insert the frameset and switch to in-frameset.
+            // element, then insert the frameset and switch to in-frameset
+            // (§13.2.6.4.5). The body is removed from the document tree, not
+            // just the stack of open elements.
             if openElements.count >= 2 {
+                let body = openElements[1]
                 openElements.remove(at: 1)
+                // Remove the body from its parent (the html element) in the
+                // document tree.
+                removeFromParent(body)
             }
             while openElements.count > 1 {
                 openElements.removeLast()

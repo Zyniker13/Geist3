@@ -136,6 +136,26 @@ struct TreeBuilder {
         default: break
         }
     }
+
+    /// Remove an element from its parent's children (§13.2.6.4.5's frameset
+    /// rule removes the body from the document tree). The element's parent
+    /// pointer is cleared.
+    mutating func removeFromParent(_ element: Element) {
+        guard let parent = element.parent else { return }
+        func isSame(_ node: Node) -> Bool {
+            if case .element(let e) = node { return e === element }
+            return false
+        }
+        switch parent {
+        case .element(let p):
+            p.children.removeAll(where: isSame)
+        case .documentFragment(let f):
+            f.children.removeAll(where: isSame)
+        default:
+            break
+        }
+        element.parent = nil
+    }
 }
 
 /// The tree builder's insertion modes (§13.2.6.5), named as the spec names
