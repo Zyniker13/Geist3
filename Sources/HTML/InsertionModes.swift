@@ -644,18 +644,24 @@ extension TreeBuilder {
         // set the frameset-ok flag to "not ok"; walk up the stack of open
         // elements looking for a dd, dt, or li element, stopping at a special
         // element that is not an address, div, or p; when one is found, close
-        // it; then close a p element if one is in button scope; insert.
+        // it; then close a p element if one is in button scope; insert. For a
+        // dd or dt start tag the walk closes the first dd or dt it finds; for
+        // an li start tag it closes only an li.
         if name == "dd" || name == "dt" || name == "li" {
+            // The set of elements this walk closes: dd and dt close either;
+            // li closes only li.
+            let closable: Set<String> = name == "li" ? ["li"] : ["dd", "dt"]
             var node = openElements.last
             while let current = node {
-                if current.localName == name {
-                    generateImpliedEndTags(except: name)
-                    if case .element(let c) = currentNode, c.localName != name {
+                if closable.contains(current.localName) {
+                    let target = current.localName
+                    generateImpliedEndTags(except: target)
+                    if case .element(let c) = currentNode, c.localName != target {
                         recordTreeError("unexpected-list-item-start-tag")
                     }
                     while let top = openElements.last {
                         openElements.removeLast()
-                        if top.localName == name { break }
+                        if top.localName == target { break }
                     }
                     break
                 }
