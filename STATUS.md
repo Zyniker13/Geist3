@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** complete through M9 (0.1.0 tagged, CI green on both platforms); the repository is ready to move to BITS-Freeware
+- **Current milestone:** M10 (close the gaps, 0.2.0). `v0.1.0` was tagged with the M2 to M6 gates unmet; see ROADMAP M10.
 - **Last done:** the M9 milestone is complete: the README API guide with examples verified against the real API by a test (READMEExampleTests), the SerializerToken.from converter, CHANGELOG.md, and the v0.1.0 tag pushed on a commit whose CI is green on both platforms (ubuntu-latest and macos-latest). Before that, the M8 scaling test and docs/PERF.md, the M7 limits/tree-API/invariants, the M6 decoders and encoders, and the adoption-agency branch merge (tree builder 1,308/1,792, serializer 217/230 plus the round-trip invariant) were completed.
-- **Next step:** the repository is done through M9; the remaining work is the move to BITS-Freeware (listed under Needs the Maintainer). The blocked M3 adoption agency nested cloning and M4 hard fragment edge cases stay listed in expected-failures.txt for a future pass.
+- **Next step:** M10 step 1: make `expected-failures.txt` match the real results and fail on listed cases that pass.
 - **Blocked on:** the adoption agency nested cloning remains the hardest M3 work (adoption01 5/18): the nested cloning (the Keep case's lastNode chaining) and the table-voodoo foster-parenting interaction are not done; spec-faithful rewrites regressed the total, so it needs step-by-step verification against a consistent spec/test pair. The M4 hard fragment edge cases (table-voodoo foster-parenting, foreign-content-in-table-modes, MathML integration points in fragments, html-context fragment) and the serializer's 13 remaining bizarre/ambiguous cases stay listed in expected-failures.txt. The processing-instruction/EOF tokenizer area is a WHATWG-vs-html5lib divergence (PI tokens vs bogus comments); changing it regressed tokenizer conformance by 24, so it is left as the spec describes.
 
 ## Pass counts (2026-12-12)
@@ -15,10 +15,11 @@
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware: the swift-html library is complete through M9 (0.1.0 tagged, CI green on both platforms). Per the ROADMAP, the repository moves to BITS-Freeware when it is done.
+- Nothing yet. The move to BITS-Freeware waits for M10.
 
 ## Log
 
+- 2026-12-12: review of 0.1.0: tree construction 1,305/1,792, expected-failures never shrunk, files past 400 lines; M10 added.
 - 2026-12-10: repository set up with README, AGENTS, ROADMAP, and STATUS.
 - 2026-12-10: vendored conformance data at pinned commits, SPEC.md, table generator, tokenizer harness, expected-failures.txt (6,824 keys), check.sh, CI workflow.
 - 2026-12-11: M0 complete (check.sh, CI, four harnesses). M1 decoders and sniffing. M2 tokenizer states through 6,207/6,824 cases.
