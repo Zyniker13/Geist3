@@ -39,6 +39,8 @@ extension TreeBuilder {
             processInFrameset(token)
         case .inColumnGroup:
             processInColumnGroup(token)
+        case .inCaption:
+            processInCaption(token)
         default:
             // Modes not yet implemented: insert the token at the current
             // node so the tree makes progress.
@@ -120,6 +122,84 @@ extension TreeBuilder {
         }
         if openElements.last?.localName == "colgroup" {
             openElements.removeLast()
+        }
+    }
+
+    /// The in-caption insertion mode (§13.2.6.4.13): a caption end tag pops
+    /// the caption and switches to in-table; a table-structural start tag pops
+    /// the caption and is reconsumed in in-table; anything else is processed
+    /// using the in-body rules.
+    mutating func processInCaption(_ token: Token) {
+        switch token {
+        case .endTag(let name) where name == "caption":
+            // "An end tag whose tag name is caption" (§13.2.6.4.13): if the
+            // stack does not have a caption element in table scope, parse
+            // error and ignore. Otherwise, generate implied end tags; if the
+            // current node is not a caption, parse error; pop until a caption
+            // has been popped; clear the list of active formatting elements up
+            // to the last marker; switch to in-table.
+            if !hasInTableScope("caption") {
+                recordTreeError("unexpected-caption-end-tag")
+                return
+            }
+            generateImpliedEndTags()
+            if case .element(let current) = currentNode, current.localName != "caption" {
+                recordTreeError("unexpected-caption-end-tag")
+            }
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == "caption" { break }
+            }
+            clearActiveFormattingElementsToLastMarker()
+            insertionMode = .inTable
+        case .startTag(let name, _, _)
+            where name == "caption" || name == "col" || name == "colgroup"
+            || name == "tbody" || name == "td" || name == "tfoot"
+            || name == "th" || name == "thead" || name == "tr":
+            // "A start tag whose tag name is one of caption, col, colgroup,
+            // tbody, td, tfoot, th, thead, tr" (§13.2.6.4.13): parse error; pop
+            // the current node off the stack of open elements until a caption
+            // element has been popped; clear the list of active formatting
+            // elements up to the last marker; reconsume in the in-table mode.
+            recordTreeError("unexpected-table-element-in-caption")
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == "caption" { break }
+            }
+            clearActiveFormattingElementsToLastMarker()
+            insertionMode = .inTable
+            process(token)
+        default:
+            // "Anything else" (§13.2.6.4.13): process using the in-body rules.
+            processInBody(token)
+        }
+    }
+
+    /// Whether the stack of open elements has an element with this name in
+    /// table scope (§13.2.5.12's "has an element in table scope"): the table
+    /// scope is the default scope plus the table element as a boundary.
+    func hasInTableScope(_ name: String) -> Bool {
+        for element in openElements.reversed() {
+            if element.localName == name { return true }
+            if isScopeBoundary(element) { return false }
+            if element.localName == "table" || element.localName == "html" {
+                return false
+            }
+        }
+        return false
+    }
+
+    /// Clear the list of active formatting elements up to the last marker
+    /// (§13.2.6.4.13's "clear the list of active formatting elements up to the
+    /// last marker").
+    mutating func clearActiveFormattingElementsToLastMarker() {
+        if let lastMarker = activeFormattingElements.lastIndex(where: {
+            if case .marker = $0 { return true }
+            return false
+        }) {
+            activeFormattingElements.removeLast(activeFormattingElements.count - 1 - lastMarker)
+        } else {
+            activeFormattingElements.removeAll()
         }
     }
 
@@ -1803,7 +1883,10 @@ extension TreeBuilder {
             insertionMode = .inTableBody
             processInTableBody(token)
         case .startTag(let n, let attrs, _) where n == "caption":
+            // "A start tag whose tag name is caption" (§13.2.6.4.7): insert
+            // the caption element and switch to the in-caption mode.
             insertHTMLElement(n, attrs)
+            insertionMode = .inCaption
         case .startTag(let n, let attrs, _) where n == "colgroup":
             // "A start tag whose tag name is colgroup" (§13.2.6.4.7): insert
             // the colgroup element and switch to the in-column-group mode.
