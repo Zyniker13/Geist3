@@ -607,11 +607,21 @@ extension TreeBuilder {
             processInBodyStartTag(name, attrs, selfClosing: selfClosing)
             return
         }
-        // An html start tag in the in-body mode (§13.2.6.4.5's "anything
-        // else" path) is a parse error and is ignored: there is only ever
-        // one html element in a document, and it is already on the stack.
+        // "A start tag whose tag name is html" in the in-body mode
+        // (§13.2.6.4.5): parse error. If there is a template element on the
+        // stack, ignore the token. Otherwise, merge the token's attributes
+        // into the html element (adding only attributes it does not already
+        // have): there is only ever one html element in a document.
         if name == "html", openElements.contains(where: { $0.localName == "html" }) {
             recordTreeError("unexpected-html-start-tag-in-body")
+            if !openElements.contains(where: { $0.localName == "template" }),
+               let htmlElement = openElements.first(where: { $0.localName == "html" }) {
+                for attr in attrs {
+                    if !htmlElement.attributes.contains(where: { $0.name == attr.name }) {
+                        htmlElement.attributes.append(attr)
+                    }
+                }
+            }
             return
         }
         // "A start tag whose tag name is one of rb, rtc, rp, rt"
