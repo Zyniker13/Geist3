@@ -131,7 +131,16 @@ extension TreeBuilder {
     mutating func processInFrameset(_ token: Token) {
         switch token {
         case .character(let text):
-            insertText(text)
+            // "A character token that is one of U+0009, U+000A, U+000C,
+            // U+000D, or U+0020" in the in-frameset mode (§13.2.6.4.18):
+            // insert the character. Non-whitespace characters fall to "any
+            // other token", which is ignored.
+            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                                 || $0 == "\r" || $0 == " " }) {
+                insertText(text)
+            } else {
+                recordTreeError("unexpected-token-in-frameset")
+            }
         case .comment(let data):
             insertElementComment(data)
         case .startTag(let n, let attrs, _) where n == "html":
