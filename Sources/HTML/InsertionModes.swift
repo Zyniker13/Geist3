@@ -463,6 +463,18 @@ extension TreeBuilder {
                 previousModeBeforeText = .inHead
                 insertionMode = .text
             }
+        case .startTag(let n, let attrs, _) where n == "base" || n == "basefont"
+                || n == "bgsound" || n == "meta":
+            // "A start tag whose tag name is one of base, basefont, bgsound,
+            // meta" (§13.2.6.4.4): insert an HTML element for the token at
+            // the current node (the head), immediately pop it from the stack
+            // of open elements (these are void elements), acknowledge the
+            // token's self-closing flag, and stop there.
+            let el = Element(namespace: .html, localName: n)
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            openElements.removeLast()
         case .startTag(let n, let attrs, _) where n == "template":
             // "A start tag whose tag name is template" in the in-head mode
             // (§13.2.6.4.4): insert the template at the current node (head),

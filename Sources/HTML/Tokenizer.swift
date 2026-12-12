@@ -602,9 +602,17 @@ struct Tokenizer {
             // (a parse error the tree builder reports).
             tokens.append(.endTag(name: currentTagName))
         } else {
-            tokens.append(.startTag(name: currentTagName, attributes: currentAttributes,
+            // An "image" start tag is adjusted to "img" (§13.2.5.7's tag
+            // name state: "if the tag name is image, this is a parse error;
+            // change it to img").
+            var tagName = currentTagName
+            if tagName == "image" {
+                recordError("image-tag-adjusted-to-img")
+                tagName = "img"
+            }
+            tokens.append(.startTag(name: tagName, attributes: currentAttributes,
                                     selfClosing: isSelfClosing))
-            lastEmittedStartTagName = currentTagName
+            lastEmittedStartTagName = tagName
             // Switch to the content-model state (§13.2.5.4's "the
             // appropriate end tag token"): a non-self-closing script, style,
             // or other rawtext/RCDATA element switches the tokenizer out of
