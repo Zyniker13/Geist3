@@ -157,6 +157,36 @@ public enum SerializerToken: Sendable, Equatable {
     case characters(String)
     case comment(String)
     case doctype(name: String?, publicIdentifier: String?, systemIdentifier: String?)
+
+    /// Convert a tokenizer token stream (§13.2.5) into the serializer's token
+    /// stream, so `HTMLParser.tokenize`'s output can be serialized directly.
+    /// A self-closing start tag becomes an empty-tag token; a processing
+    /// instruction becomes a comment.
+    public static func from(_ tokens: [Token]) -> [SerializerToken] {
+        var out: [SerializerToken] = []
+        for token in tokens {
+            switch token {
+            case .character(let data):
+                out.append(.characters(data))
+            case .doctype(let name, let pub, let sys, _):
+                out.append(.doctype(name: name, publicIdentifier: pub, systemIdentifier: sys))
+            case .startTag(let name, let attrs, let selfClosing):
+                let sa = attrs.map { SerializerAttribute(name: $0.name, value: $0.value) }
+                if selfClosing {
+                    out.append(.emptyTag(name: name, attributes: sa))
+                } else {
+                    out.append(.startTag(name: name, attributes: sa))
+                }
+            case .endTag(let name):
+                out.append(.endTag(name: name))
+            case .comment(let data):
+                out.append(.comment(data))
+            case .processingInstruction(let target, let data):
+                out.append(.comment("\(target) \(data)"))
+            }
+        }
+        return out
+    }
 }
 
 /// An attribute of a serializer token.
