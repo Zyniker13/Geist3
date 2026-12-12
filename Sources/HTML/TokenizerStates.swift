@@ -946,8 +946,10 @@ extension Tokenizer {
     mutating func stepNumericReference() {
         // The "#" was consumed by the caller; read the digits.
         var hex = false
+        var hexChar: Character = "x"
         if let c = stream.current, c == "x" || c == "X" {
             hex = true
+            hexChar = c
             stream.consume()
         }
         var value: UInt32 = 0
@@ -979,7 +981,7 @@ extension Tokenizer {
             recordError("absence-of-digits-in-numeric-character-reference")
             currentText.append("&")
             currentText.append("#")
-            if hex { currentText.append("x") }
+            if hex { currentText.append(hexChar) }
             state = .data
             return
         }
