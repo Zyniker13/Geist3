@@ -2245,14 +2245,81 @@ extension TreeBuilder {
     mutating func processInCell(_ token: Token) {
         switch token {
         case .endTag(let n) where n == "td" || n == "th":
-            popUntil(n)
+            // "An end tag whose tag name is one of td, th" (§13.2.6.4.10): if
+            // the stack does not have an element in table scope with this tag
+            // name, parse error and ignore. Otherwise, generate implied end
+            // tags; if the current node is not an HTML element with this tag
+            // name, parse error; pop until an HTML element with this tag name
+            // has been popped; clear the list of active formatting elements up
+            // to the last marker; switch to in-row.
+            if !hasInScope(n, tableScope: true) {
+                recordTreeError("unexpected-end-tag-in-cell")
+                return
+            }
+            generateImpliedEndTags()
+            if case .element(let current) = currentNode,
+               current.namespace == .html, current.localName == n {
+                // ok
+            } else {
+                recordTreeError("unexpected-end-tag-in-cell")
+            }
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == n { break }
+            }
+            clearActiveFormattingElementsToLastMarker()
             insertionMode = .inRow
-        case .character(let text):
-            insertText(text)
+        case .startTag(let n, _, _)
+            where n == "caption" || n == "col" || n == "colgroup"
+            || n == "tbody" || n == "td" || n == "tfoot" || n == "th"
+            || n == "thead" || n == "tr":
+            // "A start tag whose tag name is one of caption, col, colgroup,
+            // tbody, td, tfoot, th, thead, tr" (§13.2.6.4.10): close the cell
+            // and reprocess the token.
+            closeCell()
+            process(token)
+        case .endTag(let n)
+            where n == "body" || n == "caption" || n == "col" || n == "colgroup"
+            || n == "html":
+            recordTreeError("unexpected-end-tag-in-cell")
+            // Ignore the token.
+        case .endTag(let n)
+            where n == "table" || n == "tbody" || n == "tfoot"
+            || n == "thead" || n == "tr":
+            // If the stack does not have an element in table scope with this
+            // tag name, parse error and ignore. Otherwise, close the cell and
+            // reprocess the token.
+            if hasInScope(n, tableScope: true) {
+                closeCell()
+                process(token)
+            } else {
+                recordTreeError("unexpected-end-tag-in-cell")
+            }
         default:
-            insertionMode = .inRow
-            processInRow(token)
+            // "Anything else" (§13.2.6.4.10): process the token using the
+            // rules for the in-body insertion mode.
+            processInBody(token)
         }
+    }
+
+    /// Close the cell (§13.2.6.4.10's "close the cell"): generate implied end
+    /// tags; if the current node is not a td or th element, parse error; pop
+    /// until a td or th element has been popped; clear the list of active
+    /// formatting elements up to the last marker; switch to the in-row mode.
+    mutating func closeCell() {
+        generateImpliedEndTags()
+        if case .element(let current) = currentNode,
+           current.localName == "td" || current.localName == "th" {
+            // ok
+        } else {
+            recordTreeError("unexpected-close-cell")
+        }
+        while let top = openElements.last {
+            openElements.removeLast()
+            if top.localName == "td" || top.localName == "th" { break }
+        }
+        clearActiveFormattingElementsToLastMarker()
+        insertionMode = .inRow
     }
 
     // MARK: - The template insertion mode (§13.2.6.4.11)
