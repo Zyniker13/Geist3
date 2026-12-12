@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M8 (performance) — the scaling test and docs/PERF.md are done; M9 (documentation and 0.1.0) remains
-- **Last done:** the M8 milestone is complete: the scaling test (4x input < 8x time on the adoption-agency misnested-`<b>` stress and the deep-nesting stress inputs) runs in quick mode in scripts/check.sh, and docs/PERF.md records the measured numbers (formatting stress 1.45x, deep nesting 1.06x for 4x input — both well under the 8x bound). The full 100 MB benchmark is documented as too heavy for CI, with the scaling test as the CI-runnable proxy. Before that, the M7 limits/tree-API/invariants milestone, the M6 decoders and encoders, and the adoption-agency branch merge (tree builder 1,308/1,792, serializer 217/230 plus the round-trip invariant) were completed.
-- **Next step:** M9 (documentation and 0.1.0: the README API guide with examples verified against the real API by a test, CHANGELOG.md, and tag v0.1.0 on a commit whose CI is green on both platforms).
+- **Current milestone:** complete through M9 (0.1.0 tagged, CI green on both platforms); the repository is ready to move to BITS-Freeware
+- **Last done:** the M9 milestone is complete: the README API guide with examples verified against the real API by a test (READMEExampleTests), the SerializerToken.from converter, CHANGELOG.md, and the v0.1.0 tag pushed on a commit whose CI is green on both platforms (ubuntu-latest and macos-latest). Before that, the M8 scaling test and docs/PERF.md, the M7 limits/tree-API/invariants, the M6 decoders and encoders, and the adoption-agency branch merge (tree builder 1,308/1,792, serializer 217/230 plus the round-trip invariant) were completed.
+- **Next step:** the repository is done through M9; the remaining work is the move to BITS-Freeware (listed under Needs the Maintainer). The blocked M3 adoption agency nested cloning and M4 hard fragment edge cases stay listed in expected-failures.txt for a future pass.
 - **Blocked on:** the adoption agency nested cloning remains the hardest M3 work (adoption01 5/18): the nested cloning (the Keep case's lastNode chaining) and the table-voodoo foster-parenting interaction are not done; spec-faithful rewrites regressed the total, so it needs step-by-step verification against a consistent spec/test pair. The M4 hard fragment edge cases (table-voodoo foster-parenting, foreign-content-in-table-modes, MathML integration points in fragments, html-context fragment) and the serializer's 13 remaining bizarre/ambiguous cases stay listed in expected-failures.txt. The processing-instruction/EOF tokenizer area is a WHATWG-vs-html5lib divergence (PI tokens vs bogus comments); changing it regressed tokenizer conformance by 24, so it is left as the spec describes.
 
 ## Pass counts (2026-12-12)
@@ -15,7 +15,7 @@
 
 ## Needs the Maintainer
 
-- Nothing yet.
+- Move to BITS-Freeware: the swift-html library is complete through M9 (0.1.0 tagged, CI green on both platforms). Per the ROADMAP, the repository moves to BITS-Freeware when it is done.
 
 ## Log
 
