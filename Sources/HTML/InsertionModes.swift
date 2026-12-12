@@ -254,6 +254,20 @@ extension TreeBuilder {
         switch token {
         case .comment(let data):
             document.children.append(.comment(Comment(data)))
+        case .character(let text):
+            // "A character token that is one of U+0009, U+000A, U+000C,
+            // U+000D, or U+0020" in the before-html mode (§13.2.6.4.2):
+            // ignore the token. Non-whitespace characters fall to "anything
+            // else", which creates the html element and reconsumes.
+            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                                 || $0 == "\r" || $0 == " " }) {
+                return
+            }
+            let html = Element(namespace: .html, localName: "html")
+            document.children.append(.element(html))
+            openElements.append(html)
+            insertionMode = .beforeHead
+            processBeforeHead(token)
         case .doctype:
             recordTreeError("unexpected-doctype-after-doctype")
         case .startTag(let n, _, _) where n == "html":
