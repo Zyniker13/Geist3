@@ -298,11 +298,12 @@ public struct Serializer: Sendable {
             }
         case "head":
             // Omit the head start tag before a start tag, an empty-tag token,
-            // or the end of the input; also before the head's own end tag (an
-            // empty head serializes to nothing). Keep it otherwise.
+            // or the head's own end tag (an empty head serializes to nothing).
+            // Keep it at the end of the input and before any other end tag.
             switch next {
-            case .startTag, .emptyTag, nil: return true
+            case .startTag, .emptyTag: return true
             case .endTag(let name): return name == "head"
+            case nil: return false
             default: return false
             }
         case "body":
