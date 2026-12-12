@@ -17,6 +17,8 @@ extension TreeBuilder {
             processBeforeHead(token)
         case .inHead:
             processInHead(token)
+        case .inHeadNoscript:
+            processInHeadNoscript(token)
         case .afterHead:
             processAfterHead(token)
         case .text:
@@ -430,15 +432,22 @@ extension TreeBuilder {
             // "Any other end tag" in the in-head mode (§13.2.6.4.4): a parse
             // error; ignore the token (do not pop the head).
             recordTreeError("unexpected-end-tag-in-head")
-        case .startTag(let n, _, _) where n == "title" || n == "style" || n == "script" || n == "link" || n == "noframes" || n == "noscript":
+        case .startTag(let n, let attrs, _) where n == "noscript":
+            // "A start tag whose tag name is noscript, if parser scripting
+            // disabled is true" (§13.2.6.4.4): insert an HTML element for the
+            // token and switch the insertion mode to "in head noscript".
+            let el = Element(namespace: .html, localName: "noscript")
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            insertionMode = .inHeadNoscript
+        case .startTag(let n, _, _) where n == "title" || n == "style" || n == "script" || n == "link" || n == "noframes":
             // A rawtext or foreign element: insert it, push it, and switch
             // to the text insertion mode so its content lands inside it.
-            // noframes and noscript (with scripting disabled, the
-            // conformance default) are rawtext/RCDATA elements in head
-            // (§13.2.6.4.4's "a start tag whose tag name is one of:
-            // noframes, style" and the noscript rule).
+            // noframes is a rawtext element in head (§13.2.6.4.4's "a start
+            // tag whose tag name is one of: noframes, style").
             let el = Element(namespace: .html, localName: n)
-            if case .startTag(_, let attrs, _) = token { el.attributes = attrs }
+            if case .startTag(_, let a, _) = token { el.attributes = a }
             appendChildToCurrent(.element(el))
             openElements.append(el)
             if n == "link" {
@@ -466,6 +475,62 @@ extension TreeBuilder {
             insertionMode = .afterHead
             processAfterHead(token)
         }
+    }
+
+    /// The in-head-noscript insertion mode (§13.2.6.4.16, applied when the
+    /// parser's scripting flag is disabled): a noscript end tag pops the
+    /// noscript and switches to in-head; head-allowed start tags and
+    /// whitespace, comments, and processing instructions are processed by the
+    /// in-head rules; anything else pops the noscript, switches to in-head,
+    /// and reprocesses the token.
+    mutating func processInHeadNoscript(_ token: Token) {
+        switch token {
+        case .doctype:
+            recordTreeError("unexpected-doctype-in-head-noscript")
+            // Ignore the token.
+        case .startTag(let n, _, _) where n == "html":
+            processInBody(token)
+        case .endTag(let name) where name == "noscript":
+            // Pop the noscript element; the new current node is the head.
+            if openElements.last?.localName == "noscript" {
+                openElements.removeLast()
+            }
+            insertionMode = .inHead
+        case .character(let text):
+            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                                 || $0 == "\r" || $0 == " " }) {
+                insertText(text)
+            } else {
+                popNoscriptToHeadAndReprocess(token)
+            }
+        case .comment, .processingInstruction:
+            processInHead(token)
+        case .startTag(let n, _, _)
+            where n == "basefont" || n == "bgsound" || n == "link"
+            || n == "meta" || n == "noframes" || n == "style":
+            processInHead(token)
+        case .endTag(let name) where name == "br":
+            popNoscriptToHeadAndReprocess(token)
+        case .startTag(let n, _, _) where n == "head" || n == "noscript":
+            recordTreeError("unexpected-start-tag-in-head-noscript")
+            // Ignore the token.
+        case .endTag:
+            recordTreeError("unexpected-end-tag-in-head-noscript")
+            // Ignore the token.
+        default:
+            popNoscriptToHeadAndReprocess(token)
+        }
+    }
+
+    /// Pop the noscript element, switch to the in-head mode, and reprocess
+    /// the token (§13.2.6.4.16's "anything else").
+    mutating func popNoscriptToHeadAndReprocess(_ token: Token) {
+        recordTreeError("unexpected-token-in-head-noscript")
+        if openElements.last?.localName == "noscript" {
+            openElements.removeLast()
+        }
+        insertionMode = .inHead
+        processInHead(token)
     }
 
     /// The text insertion mode (§13.2.6.4.6): character tokens are inserted

@@ -617,7 +617,7 @@ struct Tokenizer {
                 case "style", "xmp", "iframe", "noembed", "noframes":
                     state = .rawtext
                     didSwitchContentModelState = true
-                case "textarea", "title", "noscript":
+                case "textarea", "title":
                     state = .rcdata
                     didSwitchContentModelState = true
                 case "plaintext":

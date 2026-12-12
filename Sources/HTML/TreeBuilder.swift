@@ -88,6 +88,7 @@ enum InsertionMode: Equatable {
     case beforeHTML
     case beforeHead
     case inHead
+    case inHeadNoscript
     case afterHead
     case inBody
     case text
