@@ -569,6 +569,25 @@ extension TreeBuilder {
         // optgroup elements; if the stack has an option element in scope this
         // is a parse error; otherwise, if the current node is an option
         // element, pop it; reconstruct the active formatting elements; insert.
+        // "A start tag whose tag name is select" (§13.2.6.4.5): if the stack
+        // of open elements has a select element in scope, parse error and pop
+        // until a select element has been popped (the token is not inserted);
+        // otherwise, reconstruct the active formatting elements and insert the
+        // select through the normal in-body path (which foster parents when
+        // misnested in a table), then set the frameset-ok flag to "not ok".
+        if name == "select" {
+            if hasInScope("select") {
+                recordTreeError("unexpected-select-start-tag")
+                while let top = openElements.last {
+                    openElements.removeLast()
+                    if top.localName == "select" { break }
+                }
+            } else {
+                reconstructActiveFormattingElements()
+                insertStartTagInBody(name, attrs)
+            }
+            return
+        }
         if name == "option" {
             if hasInScope("select") {
                 generateImpliedEndTags(except: "optgroup")
