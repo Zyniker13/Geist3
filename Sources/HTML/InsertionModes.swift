@@ -368,8 +368,9 @@ extension TreeBuilder {
             processBeforeHead(token)
         case .doctype:
             recordTreeError("unexpected-doctype-after-doctype")
-        case .startTag(let n, _, _) where n == "html":
+        case .startTag(let n, let attrs, _) where n == "html":
             let html = Element(namespace: .html, localName: "html")
+            html.attributes = attrs
             document.children.append(.element(html))
             openElements.append(html)
             insertionMode = .beforeHead
@@ -711,11 +712,17 @@ extension TreeBuilder {
             recordTreeError("unexpected-html-start-tag-in-body")
             if !openElements.contains(where: { $0.localName == "template" }),
                let htmlElement = openElements.first(where: { $0.localName == "html" }) {
+                // The html5lib tree puts the merged token's attributes ahead
+                // of the html element's existing ones, adding only names the
+                // element does not already have.
+                var merged: [Attribute] = []
                 for attr in attrs {
-                    if !htmlElement.attributes.contains(where: { $0.name == attr.name }) {
-                        htmlElement.attributes.append(attr)
+                    if !htmlElement.attributes.contains(where: { $0.name == attr.name })
+                        && !merged.contains(where: { $0.name == attr.name }) {
+                        merged.append(attr)
                     }
                 }
+                htmlElement.attributes = merged + htmlElement.attributes
             }
             return
         }
