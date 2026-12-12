@@ -10,6 +10,9 @@ swift build
 echo "== swift test =="
 python3 scripts/run-bounded.py "${TEST_TIMEOUT:-600}" swift test
 
+echo "== performance (quick mode: the scaling test) =="
+python3 scripts/run-bounded.py 300 swift test --filter Performance
+
 echo "== generated tables =="
 python3 scripts/gen-tables.py --check
 
