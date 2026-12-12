@@ -213,13 +213,24 @@ extension TreeBuilder {
         case .character(let text):
             // "A character token that is one of U+0009, U+000A, U+000C,
             // U+000D, or U+0020" in the in-frameset mode (§13.2.6.4.18):
-            // insert the character. Non-whitespace characters fall to "any
-            // other token", which is ignored.
-            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
-                                 || $0 == "\r" || $0 == " " }) {
-                insertText(text)
-            } else {
-                recordTreeError("unexpected-token-in-frameset")
+            // insert the character. The token is processed character by
+            // character: each whitespace character is inserted, and each
+            // non-whitespace character falls to "any other token", which is
+            // ignored with a parse error.
+            var run = ""
+            for ch in text {
+                if ch == "\t" || ch == "\n" || ch == "\u{0C}" || ch == "\r" || ch == " " {
+                    run.append(ch)
+                } else {
+                    if !run.isEmpty {
+                        insertText(run)
+                        run = ""
+                    }
+                    recordTreeError("unexpected-char-in-frameset")
+                }
+            }
+            if !run.isEmpty {
+                insertText(run)
             }
         case .comment(let data):
             insertElementComment(data)
