@@ -210,14 +210,16 @@ public struct Serializer: Sendable {
         var i = 0
         while i < prepared.count {
             let token = prepared[i]
-            // The next token, for the optional-tag omission lookahead.
+            // The next token, for the optional-tag omission lookahead, and the
+            // previous token, for the "first in the table" lookbehind.
             let next: SerializerToken? = i + 1 < prepared.count ? prepared[i + 1] : nil
+            let prev: SerializerToken? = i > 0 ? prepared[i - 1] : nil
             switch token {
             case .startTag(let name, let attrs):
                 // Omit optional start tags (§13.3's optional-tag omission):
                 // the html, head, and body start tags are omitted in the
                 // contexts the html5lib serializer omits them.
-                if shouldOmitStartTag(name, attrs: attrs, next: next) {
+                if shouldOmitStartTag(name, attrs: attrs, next: next, prev: prev) {
                     i += 1
                     continue
                 }
@@ -283,7 +285,7 @@ public struct Serializer: Sendable {
     /// omission, the html5lib serializer's rules). The html, head, and body
     /// start tags are omitted in the contexts listed here; a start tag with
     /// attributes is never omitted.
-    func shouldOmitStartTag(_ name: String, attrs: [SerializerAttribute], next: SerializerToken?) -> Bool {
+    func shouldOmitStartTag(_ name: String, attrs: [SerializerAttribute], next: SerializerToken?, prev: SerializerToken?) -> Bool {
         // A start tag with attributes is always kept.
         if !attrs.isEmpty { return false }
         switch name {
@@ -316,6 +318,15 @@ public struct Serializer: Sendable {
                 return !hasLeadingWhitespace(text)
             default: return true
             }
+        case "colgroup", "tbody", "tfoot", "thead":
+            // Omit the colgroup/tbody/tfoot/thead start tag when it is the
+            // first of its kind in the table — that is, when the previous
+            // token is the table's start tag. (The html5lib serializer omits
+            // the first table section's start tag.)
+            if case .startTag(let prevName, _) = prev, prevName == "table" {
+                return true
+            }
+            return false
         default:
             return false
         }
