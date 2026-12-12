@@ -1265,6 +1265,17 @@ extension TreeBuilder {
     }
 
     mutating func insertText(_ text: String) {
+        // Insert the character node (§13.2.6.4.5's "insert a character
+        // token"): when the current node's last child is already a text
+        // node, the characters are appended to it rather than starting a
+        // new text node, so adjacent text merges.
+        if case .element(let current) = currentNode,
+           let lastIndex = current.children.indices.last,
+           case .text(var existing) = current.children[lastIndex] {
+            existing.data += text
+            current.children[lastIndex] = .text(existing)
+            return
+        }
         appendChildToCurrent(.text(Text(text)))
     }
 
