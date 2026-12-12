@@ -217,3 +217,77 @@ struct GB18030Encoder {
         return [byte1, byte2, byte3, byte4]
     }
 }
+
+/// The ISO-2022-JP encoder (§12.2.2 of the Encoding Standard).
+///
+/// It is a stateful encoder with an associated state (ASCII, Roman, or
+/// jis0208), initially ASCII. Switching state emits an escape sequence
+/// (`ESC ( B`, `ESC ( J`, or `ESC $ B`). The encoder is the only one whose
+/// concatenated outputs can decode to an error.
+struct ISO2022JPEncoder {
+    private let jis0208: [Int?]
+    private let katakanaIndex: [Int?]
+    private enum State { case ascii, roman, jis0208 }
+    private var state: State = .ascii
+
+    init() {
+        jis0208 = EncodingIndexes.table["jis0208"] ?? []
+        katakanaIndex = EncodingIndexes.table["iso-2022-jp-katakana"] ?? []
+    }
+
+    /// Encode one code point, returning the bytes (which may include an
+    /// escape sequence) or nil for an error.
+    mutating func encode(_ codePoint: UInt32) -> [UInt8]? {
+        // U+000E, U+000F, U+001B are errors in ASCII/Roman (return U+FFFD,
+        // represented here as nil for the caller to handle).
+        if (state == .ascii || state == .roman) &&
+            (codePoint == 0x000E || codePoint == 0x000F || codePoint == 0x001B) {
+            return nil
+        }
+        if state == .ascii && codePoint < 0x80 {
+            return [UInt8(codePoint)]
+        }
+        if state == .roman && codePoint < 0x80 && codePoint != 0x5C && codePoint != 0x7E {
+            return [UInt8(codePoint)]
+        }
+        if state == .roman && (codePoint == 0x00A5 || codePoint == 0x203E) {
+            return codePoint == 0x00A5 ? [0x5C] : [0x7E]
+        }
+        // Switching to ASCII from a non-ASCII state emits ESC ( B.
+        if codePoint < 0x80 && state != .ascii {
+            state = .ascii
+            return [0x1B, 0x28, 0x42]
+        }
+        // U+00A5 / U+203E switch to Roman.
+        if (codePoint == 0x00A5 || codePoint == 0x203E) && state != .roman {
+            state = .roman
+            return [0x1B, 0x28, 0x4A]
+        }
+        var cp = codePoint
+        if cp == 0x2212 { cp = 0xFF0D }
+        // Halfwidth katakana maps through the katakana index.
+        if cp >= 0xFF61 && cp <= 0xFF9F {
+            let kPointer = Int(cp - 0xFF61)
+            if kPointer >= 0 && kPointer < katakanaIndex.count, let mapped = katakanaIndex[kPointer] {
+                cp = UInt32(mapped)
+            }
+        }
+        guard let pointer = indexPointer(for: cp, in: jis0208) else {
+            if state == .jis0208 {
+                state = .ascii
+                return [0x1B, 0x28, 0x42]
+            }
+            return nil
+        }
+        if state != .jis0208 {
+            state = .jis0208
+            // The escape sequence ESC $ B precedes the two bytes.
+            let leading = UInt8(pointer / 94 + 0x21)
+            let trailing = UInt8(pointer % 94 + 0x21)
+            return [0x1B, 0x24, 0x42, leading, trailing]
+        }
+        let leading = UInt8(pointer / 94 + 0x21)
+        let trailing = UInt8(pointer % 94 + 0x21)
+        return [leading, trailing]
+    }
+}

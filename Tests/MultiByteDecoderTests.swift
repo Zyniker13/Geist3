@@ -467,4 +467,36 @@ struct MultiByteDecoderTests {
             #expect(out == [0x9F83])
         }
     }
+
+    @Test func iso2022jpEncoderASCIIPassesThrough() {
+        var enc = ISO2022JPEncoder()
+        #expect(enc.encode(0x41) == [0x41])  // 'A' in ASCII state
+    }
+
+    @Test func iso2022jpEncoderEmitsEscapeForJIS() {
+        // A jis0208 code point from the ASCII state emits ESC $ B then the
+        // two bytes.
+        var enc = ISO2022JPEncoder()
+        // U+3042 (あ) is in jis0208 at pointer 283 (0x24 0x22 in the
+        // leading-byte state).
+        if let bytes = enc.encode(0x3042) {
+            #expect(bytes.count == 5)
+            #expect(bytes[0] == 0x1B)  // ESC
+            #expect(bytes[1] == 0x24)  // $
+            #expect(bytes[2] == 0x42)  // B
+            // The two bytes decode back to U+3042.
+            let (out, ok) = decodeISO2022JP(bytes)
+            #expect(ok)
+            #expect(out == [0x3042])
+        }
+    }
+
+    @Test func iso2022jpEncoderYenSwitchesToRoman() {
+        var enc = ISO2022JPEncoder()
+        // U+00A5 (¥) from ASCII switches to Roman, emitting ESC ( J.
+        let bytes = enc.encode(0x00A5)
+        #expect(bytes == [0x1B, 0x28, 0x4A])
+        // In Roman state, ¥ is 0x5C.
+        #expect(enc.encode(0x00A5) == [0x5C])
+    }
 }
