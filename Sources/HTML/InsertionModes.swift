@@ -722,6 +722,21 @@ extension TreeBuilder {
             processInBodyStartTag(name, attrs, selfClosing: selfClosing)
             return
         }
+        // A MathML text integration point (mi, mo, mn, ms, mtext) processes
+        // its content as HTML, except for the mglyph and malignmark start
+        // tags, which stay in the MathML namespace (§13.2.6.5's tree
+        // construction dispatcher: "the adjusted current node is a MathML
+        // text integration point and the token is a start tag whose tag name
+        // is neither mglyph nor malignmark").
+        if case .element(let current) = currentNode,
+           isMathMLTextIntegrationPoint(current),
+           name == "mglyph" || name == "malignmark" {
+            let el = Element(namespace: .mathML, localName: name)
+            el.attributes = adjustForeignAttributes(attrs, namespace: .mathML)
+            appendChildToCurrent(.element(el))
+            if !isVoid(name) { openElements.append(el) }
+            return
+        }
         // A start tag that sets the frameset-ok flag to "not ok"
         // (§13.2.6.4.5): body, li, dd, dt, button, applet, marquee, object,
         // area, br, embed, img, keygen, wbr, pre, listing, table, iframe,
