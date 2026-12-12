@@ -649,6 +649,16 @@ extension TreeBuilder {
             }
             return
         }
+        // "A start tag whose tag name is one of caption, col, colgroup,
+        // frame, head, tbody, td, tfoot, th, thead, tr" in the in-body mode
+        // (§13.2.6.4.5): parse error; ignore the token.
+        if name == "caption" || name == "col" || name == "colgroup"
+            || name == "frame" || name == "head" || name == "tbody"
+            || name == "td" || name == "tfoot" || name == "th"
+            || name == "thead" || name == "tr" {
+            recordTreeError("unexpected-start-tag-ignored")
+            return
+        }
         // "A start tag whose tag name is one of rb, rtc, rp, rt"
         // (§13.2.6.4.5): if the stack has a ruby element in scope, generate
         // implied end tags; if the current node is not now a ruby element,
