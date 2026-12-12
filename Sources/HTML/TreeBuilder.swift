@@ -10,6 +10,13 @@ import Foundation
 struct TreeBuilder {
     /// The document being built.
     var document: Document
+    /// The parser's configurable limits (the ROADMAP's "Fixed choices").
+    /// Exceeding one sets `limitExceeded` and stops the parse.
+    var limits: ParserLimits = .default
+    /// Whether a limit was exceeded, stopping the parse.
+    var limitExceeded = false
+    /// The number of nodes created so far (for the node-count limit).
+    var nodeCount = 0
     /// The stack of open elements (§13.2.6.2): the elements whose content
     /// is still being inserted into, bottom to top.
     var openElements: [Element] = []
@@ -131,6 +138,7 @@ struct TreeBuilder {
     /// Append a node as a child of the given element.
     mutating func appendChild(_ node: Node, to element: Element) {
         element.children.append(node)
+        nodeCount += 1
         switch node {
         case .element(let e): e.parent = .element(element)
         default: break

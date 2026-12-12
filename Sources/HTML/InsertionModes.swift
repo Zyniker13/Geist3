@@ -8,6 +8,21 @@ extension TreeBuilder {
     /// Process one token in the current insertion mode (§13.2.6.5's
     /// "the tree construction" algorithm's dispatch).
     mutating func process(_ token: Token) {
+        // The parser's limits (the ROADMAP's "Fixed choices"): a tree-depth
+        // or node-count limit that is exceeded stops the parse. The input-size
+        // and attribute-count limits are checked by the caller and the element
+        // creation.
+        if limitExceeded { return }
+        if let maxDepth = limits.maxTreeDepth, openElements.count > maxDepth {
+            limitExceeded = true
+            recordTreeError("tree-depth-limit-exceeded")
+            return
+        }
+        if let maxNodes = limits.maxNodeCount, nodeCount > maxNodes {
+            limitExceeded = true
+            recordTreeError("node-count-limit-exceeded")
+            return
+        }
         switch insertionMode {
         case .initial:
             processInitial(token)
@@ -2173,6 +2188,7 @@ extension TreeBuilder {
     }
 
     mutating func appendChildToCurrent(_ node: Node) {
+        nodeCount += 1
         if let top = openElements.last {
             top.children.append(node)
             if case .element(let e) = node { e.parent = .element(top) }

@@ -30,7 +30,14 @@ public enum HTMLParser {
     }
 
     /// Parse `string` as a full document (the string is already decoded).
-    public static func parse(_ string: String) -> Document {
+    public static func parse(_ string: String, limits: ParserLimits = .default) -> Document {
+        // The input-size limit (the ROADMAP's "Fixed choices"): a hostile
+        // input fails fast rather than exhausting memory.
+        if let maxSize = limits.maxInputSize, string.count > maxSize {
+            let doc = Document()
+            doc.errors.append(ParseError(code: "input-size-limit-exceeded", line: 1, column: 1))
+            return doc
+        }
         // Input-stream preprocessing (§13.2.3.2): normalize CR and CRLF to
         // LF before tokenizing. The byte path applies this in the decoder;
         // the string path applies it here.
@@ -39,6 +46,7 @@ public enum HTMLParser {
         var tokenizer = Tokenizer(normalized)
         let tokens = tokenizer.tokenize()
         var builder = TreeBuilder()
+        builder.limits = limits
         for token in tokens {
             builder.process(token)
         }
