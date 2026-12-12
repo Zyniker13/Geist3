@@ -261,3 +261,115 @@ struct Big5Decoder {
         return .error
     }
 }
+
+/// The gb18030 decoder (§10.2.1 of the Encoding Standard), which is also the
+/// GBK decoder (§10.1.1: "GBK's decoder is gb18030's decoder").
+///
+/// It has three associated bytes — gb18030 first, second, and third — each
+/// initially 0x00, forming a one-, two-, or four-byte state machine. A first
+/// byte 0x81–0xFE starts a sequence; a second byte 0x30–0x39 makes it a
+/// four-byte sequence (the third and fourth bytes complete it, indexed
+/// through the gb18030-ranges index); a second byte 0x40–0x7E or 0x80–0xFE
+/// makes it a two-byte sequence indexed through the gb18030 index. A byte
+/// 0x80 alone is U+20AC (€).
+struct GB18030Decoder {
+    private let index: [Int?]
+    private let ranges: [[Int]]
+    private var first: UInt8 = 0x00
+    private var second: UInt8 = 0x00
+    private var third: UInt8 = 0x00
+
+    init() {
+        index = EncodingIndexes.table["gb18030"] ?? []
+        ranges = EncodingIndexes.ranges
+    }
+
+    /// The "index gb18030 ranges code point for pointer" algorithm.
+    private func rangesCodePoint(_ pointer: Int) -> UInt32? {
+        if pointer > 39419 && pointer < 189000 { return nil }
+        if pointer > 1237575 { return nil }
+        if pointer == 7457 { return 0xE7C7 }
+        // The last pointer in the ranges index <= pointer.
+        var offsetPointer = -1
+        var offsetCodePoint = -1
+        for range in ranges {
+            if range.count >= 2 && range[0] <= pointer {
+                offsetPointer = range[0]
+                offsetCodePoint = range[1]
+            } else {
+                break
+            }
+        }
+        if offsetPointer < 0 { return nil }
+        return UInt32(offsetCodePoint + pointer - offsetPointer)
+    }
+
+    mutating func decode(_ byte: UInt8?, eof: Bool) -> EUCKRDecoder.DecodeStep {
+        if eof {
+            if first == 0x00 && second == 0x00 && third == 0x00 {
+                return .finished
+            }
+            first = 0x00; second = 0x00; third = 0x00
+            return .error
+        }
+        let b = byte!
+        // Four-byte sequence: the third byte is set, waiting for the fourth.
+        if third != 0x00 {
+            if b < 0x30 || b > 0x39 {
+                // Restore second, third, byte; error.
+                first = 0x00; second = 0x00; third = 0x00
+                return .restoreThenError(b)
+            }
+            let pointer = (Int(first) - 0x81) * (10 * 126 * 10)
+                + (Int(second) - 0x30) * (10 * 126)
+                + (Int(third) - 0x81) * 10 + Int(b) - 0x30
+            first = 0x00; second = 0x00; third = 0x00
+            guard let cp = rangesCodePoint(pointer) else { return .error }
+            return .codePoint(cp)
+        }
+        // Three-byte sequence: the second byte is 0x30–0x39, waiting for the
+        // third (0x81–0xFE).
+        if second != 0x00 {
+            if b >= 0x81 && b <= 0xFE {
+                third = b
+                return .continueDecoding
+            }
+            // Restore second, byte; error.
+            first = 0x00; second = 0x00
+            return .restoreThenError(b)
+        }
+        // Two-byte sequence: the first byte is set.
+        if first != 0x00 {
+            if b >= 0x30 && b <= 0x39 {
+                second = b
+                return .continueDecoding
+            }
+            let lead = first
+            first = 0x00
+            var pointer: Int? = nil
+            let offset: Int = b < 0x7F ? 0x40 : 0x41
+            if (b >= 0x40 && b <= 0x7E) || (b >= 0x80 && b <= 0xFE) {
+                pointer = (Int(lead) - 0x81) * 190 + (Int(b) - offset)
+            }
+            if let p = pointer, p >= 0, p < index.count, let cp = index[p] {
+                return .codePoint(UInt32(cp))
+            }
+            if b < 0x80 {
+                return .restoreThenError(b)
+            }
+            return .error
+        }
+        // One-byte cases.
+        if b < 0x80 {
+            return .codePoint(UInt32(b))
+        }
+        if b == 0x80 {
+            return .codePoint(0x20AC)
+        }
+        if b >= 0x81 && b <= 0xFE {
+            first = b
+            return .continueDecoding
+        }
+        return .error
+    }
+}

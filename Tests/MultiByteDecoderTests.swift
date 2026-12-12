@@ -226,4 +226,66 @@ struct MultiByteDecoderTests {
         let (_, ok) = decodeBig5([0xA4])
         #expect(!ok)
     }
+
+    /// Decode a byte run with the gb18030 decoder.
+    private func decodeGB18030(_ bytes: [UInt8]) -> ([UInt32], Bool) {
+        var dec = GB18030Decoder()
+        var out: [UInt32] = []
+        var ok = true
+        var i = 0
+        loop: while i <= bytes.count {
+            let eof = i == bytes.count
+            let step = dec.decode(eof ? nil : bytes[i], eof: eof)
+            switch step {
+            case .codePoint(let cp): out.append(cp); i += 1
+            case .continueDecoding: i += 1
+            case .error: ok = false; i += 1
+            case .restoreThenError(let b): out.append(UInt32(b)); ok = false; i += 1
+            case .finished: break loop
+            }
+        }
+        return (out, ok)
+    }
+
+    @Test func gb18030ASCIIPassesThrough() {
+        let (out, ok) = decodeGB18030(Array("hello".utf8))
+        #expect(ok)
+        #expect(out.map { Character(Unicode.Scalar($0)!) } == Array("hello"))
+    }
+
+    @Test func gb18030EuroSign() {
+        // 0x80 alone is U+20AC (€).
+        let (out, ok) = decodeGB18030([0x80])
+        #expect(ok)
+        #expect(out == [0x20AC])
+    }
+
+    @Test func gb18030TwoByteSequence() {
+        // 0x8140: lead 0x81, trail 0x40 (<0x7F so offset 0x40):
+        // pointer = (0x81-0x81)*190 + 0x40-0x40 = 0.
+        let index = EncodingIndexes.table["gb18030"] ?? []
+        let expected = index.count > 0 ? index[0] : nil
+        let (out, ok) = decodeGB18030([0x81, 0x40])
+        #expect(ok)
+        if let cp = expected {
+            #expect(out == [UInt32(cp)])
+        }
+    }
+
+    @Test func gb18030FourByteSequence() {
+        // A four-byte sequence: first 0x90, second 0x30, third 0x81, fourth
+        // 0x30. The pointer is (0x90-0x81)*(10*126*10) + 0*(10*126) +
+        // 0*10 + 0 = 9*12600 = 113400, which is in the (>39419, <189000)
+        // exclusion, so it is an error. Use a valid one instead: the ranges
+        // index maps pointers; pick a pointer that resolves.
+        // 0x81308130: pointer = 0 + 0 + 0 + 0 = 0 -> rangesCodePoint(0).
+        let (out, ok) = decodeGB18030([0x81, 0x30, 0x81, 0x30])
+        #expect(ok)
+        #expect(out.count == 1)
+    }
+
+    @Test func gb18030LoneFirstByteAtEOFIsError() {
+        let (_, ok) = decodeGB18030([0x81])
+        #expect(!ok)
+    }
 }
