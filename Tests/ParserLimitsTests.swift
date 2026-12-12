@@ -39,6 +39,19 @@ struct ParserLimitsTests {
         #expect(doc.errors.contains { $0.code == "input-size-limit-exceeded" })
     }
 
+    @Test func attributeCountLimitStopsHugeAttributeList() {
+        // An element with a huge attribute list exceeds the attribute-count
+        // limit and the parse stops with an error.
+        var attrs = ""
+        for i in 0..<5000 {
+            attrs += " a\(i)=\"v\""
+        }
+        var limits = ParserLimits.default
+        limits.maxAttributeCount = 100
+        let doc = HTMLParser.parse("<div\(attrs)>x</div>", limits: limits)
+        #expect(doc.errors.contains { $0.code == "attribute-count-limit-exceeded" })
+    }
+
     @Test func ordinaryDocumentIsUnaffectedByDefaultLimits() {
         // An ordinary document parses fully under the default limits (the
         // only error is the missing doctype, which is not a limit).

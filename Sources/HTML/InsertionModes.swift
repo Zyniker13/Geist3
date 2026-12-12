@@ -1256,6 +1256,13 @@ extension TreeBuilder {
         if name == "html", openElements.contains(where: { $0.localName == "html" }) {
             return
         }
+        // The attribute-count limit (the ROADMAP's "Fixed choices"): a huge
+        // attribute list fails fast rather than exhausting memory.
+        if let maxAttrs = limits.maxAttributeCount, attrs.count > maxAttrs {
+            limitExceeded = true
+            recordTreeError("attribute-count-limit-exceeded")
+            return
+        }
         let el = Element(namespace: .html, localName: name)
         el.attributes = attrs
         appendChildToCurrent(.element(el))
