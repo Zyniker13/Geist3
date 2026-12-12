@@ -8725,6 +8725,3 @@ serializer/optionaltags.test: td end-tag followed by td start-tag: serializer mi
 serializer/optionaltags.test: td end-tag followed by th start-tag: serializer mismatch (M5)
 serializer/optionaltags.test: th end-tag followed by th start-tag: serializer mismatch (M5)
 serializer/optionaltags.test: th end-tag followed by td start-tag: serializer mismatch (M5)
-serializer/options.test: minimize_boolean_attributes=false with empty value: serializer mismatch (M5)
-serializer/whitespace.test: bare text with trailing spaces: serializer mismatch (M5)
-serializer/whitespace.test: text within <pre>, with inner markup: serializer mismatch (M5)

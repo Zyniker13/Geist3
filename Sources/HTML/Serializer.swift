@@ -103,12 +103,16 @@ public struct Serializer: Sendable {
     /// Serialize a token stream to an HTML string.
     public func serialize(_ tokens: [SerializerToken]) -> String {
         var out = ""
-        var allowStrip = options.stripWhitespace
         var lastWasTag = false
         // Whether the current position is inside an RCDATA element (script,
         // style, and the others), whose character data is escaped only when
         // escape_rcdata is set.
         var inRcdata = false
+        // The nesting depth of the elements whose text is not whitespace-
+        // stripped (pre, textarea, and the RCDATA elements). Whitespace is
+        // stripped only when this is zero, so a pre or textarea disables
+        // stripping for all of its descendants.
+        var noStripDepth = 0
         var i = 0
         while i < tokens.count {
             let token = tokens[i]
@@ -123,15 +127,17 @@ public struct Serializer: Sendable {
                     i += 1
                     continue
                 }
-                if allowStrip, lastWasTag { out = stripTrailing(out) }
+                if noStripDepth == 0, options.stripWhitespace, lastWasTag {
+                    out = stripTrailing(out)
+                }
                 out += serializeStartTag(name, attrs)
                 lastWasTag = true
                 inRcdata = Self.rcdataElements.contains(name)
                 // Whitespace is not stripped inside pre, textarea, or the
-                // RCDATA elements.
-                allowStrip = options.stripWhitespace
-                    && !Self.noStripElements.contains(name)
-                    && !Self.rcdataElements.contains(name)
+                // RCDATA elements, nor in any of their descendants.
+                if Self.noStripElements.contains(name) || Self.rcdataElements.contains(name) {
+                    noStripDepth += 1
+                }
             case .endTag(let name):
                 // Omit optional end tags: the head and body end tags are
                 // omitted in the contexts the html5lib serializer omits them.
@@ -139,19 +145,26 @@ public struct Serializer: Sendable {
                     i += 1
                     continue
                 }
-                if allowStrip { out = stripTrailing(out) }
+                if noStripDepth == 0, options.stripWhitespace {
+                    out = stripTrailing(out)
+                }
                 out += "</\(name)>"
                 lastWasTag = true
+                if Self.noStripElements.contains(name) || Self.rcdataElements.contains(name) {
+                    noStripDepth = max(0, noStripDepth - 1)
+                }
                 inRcdata = false
-                allowStrip = options.stripWhitespace
             case .emptyTag(let name, let attrs):
-                if allowStrip, lastWasTag { out = stripTrailing(out) }
+                if noStripDepth == 0, options.stripWhitespace, lastWasTag {
+                    out = stripTrailing(out)
+                }
                 out += serializeEmptyTag(name, attrs)
                 lastWasTag = true
-                allowStrip = options.stripWhitespace
             case .characters(let text):
                 var t = text
-                if allowStrip { t = stripWhitespaceText(t) }
+                if options.stripWhitespace, noStripDepth == 0 {
+                    t = stripWhitespaceText(t)
+                }
                 // Character data escapes &, <, and > except inside an RCDATA
                 // element when escape_rcdata is off.
                 if inRcdata && !options.escapeRcdata {
@@ -169,7 +182,6 @@ public struct Serializer: Sendable {
             }
             i += 1
         }
-        if allowStrip { out = stripTrailing(out) }
         return out
     }
 
@@ -420,10 +432,15 @@ public struct Serializer: Sendable {
             quote = "\""
         }
         if !alwaysQuote && options.quoteChar == nil && options.quoteAttrValues == nil {
-            // Auto mode: do not quote when the value has no characters that
-            // require quoting. The html5lib serializer quotes for =, quotes,
-            // whitespace (space, tab, LF, CR, form feed), and >, but not for
-            // < or the vertical tab; < and > are escaped instead.
+            // An empty value is always quoted (an unquoted empty value would
+            // be ambiguous). Otherwise, do not quote when the value has no
+            // characters that require quoting. The html5lib serializer quotes
+            // for =, quotes, whitespace (space, tab, LF, CR, form feed), and
+            // >, but not for < or the vertical tab; < and > are escaped
+            // instead.
+            if value.isEmpty {
+                return "\"\""
+            }
             if !value.contains(where: { $0 == " " || $0 == "\t" || $0 == "\n" || $0 == "\r" || $0 == "\u{0C}" || $0 == "\"" || $0 == "'" || $0 == "=" || $0 == ">" }) {
                 return escapeAttributeValue(value, quote: nil)
             }
