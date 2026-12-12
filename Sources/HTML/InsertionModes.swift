@@ -632,9 +632,22 @@ extension TreeBuilder {
             return
         }
         if closesAP(name) {
-            if currentNodeIsP() {
-                generateImpliedEndTags()
-                if popUntilP() { /* closed the p */ }
+            // "If the stack of open elements has a p element in button scope,
+            // then close a p element" (§13.2.6.4.5). Closing a p element means
+            // "generate implied end tags, except for p elements; if the current
+            // node is not a p element, parse error; repeatedly pop the current
+            // node until a p element has been popped."
+            if hasPInButtonScope() {
+                generateImpliedEndTags(except: "p")
+                if case .element(let current) = currentNode, current.localName == "p" {
+                    // Pop until a p element has been popped.
+                    while let top = openElements.last {
+                        openElements.removeLast()
+                        if top.localName == "p" { break }
+                    }
+                } else {
+                    recordTreeError("unexpected-end-tag-after-implied-root")
+                }
             }
             // Foster parenting (§13.2.6.5): when the current node is a table
             // section, the element is misnested in a table and is inserted
@@ -1600,11 +1613,13 @@ extension TreeBuilder {
     }
 
     /// Whether a p element is in button scope (§13.2.5.12's "has an
-    /// element in button scope" restricted to p).
+    /// element in button scope" restricted to p): the button scope is the
+    /// default scope plus the button element as a boundary.
     func hasPInButtonScope() -> Bool {
         for element in openElements.reversed() {
             if element.localName == "p" { return true }
-            if isSpecial(element) { return false }
+            if isScopeBoundary(element) { return false }
+            if element.localName == "button" { return false }
         }
         return false
     }
