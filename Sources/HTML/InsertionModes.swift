@@ -1999,6 +1999,62 @@ extension TreeBuilder {
         }
     }
 
+    /// Reset the insertion mode appropriately (§13.2.6.5's "reset the
+    /// insertion mode appropriately"): walk up the stack of open elements and
+    /// switch to the insertion mode matching the first table-related element
+    /// found, or the in-body mode. In a fragment, the walk uses the fragment
+    /// context element as the bottom of the stack.
+    mutating func resetInsertionModeAppropriately() {
+        var last = false
+        var node = openElements.last
+        while true {
+            guard let current = node else { break }
+            if current === openElements.first {
+                last = true
+                if let context = fragmentContext {
+                    node = context
+                    // Continue the loop with the context element; if it is
+                    // not a table element, fall through to in-body below.
+                    switch current.localName {
+                    case "td", "th": insertionMode = .inCell; return
+                    case "tr": insertionMode = .inRow; return
+                    case "tbody", "thead", "tfoot": insertionMode = .inTableBody; return
+                    case "caption": insertionMode = .inCaption; return
+                    case "colgroup": insertionMode = .inColumnGroup; return
+                    case "table": insertionMode = .inTable; return
+                    case "template": insertionMode = .inTemplate; return
+                    default: break
+                    }
+                    // The context element is not table-related: in body.
+                    insertionMode = .inBody
+                    return
+                }
+            }
+            switch current.localName {
+            case "td", "th":
+                if !last { insertionMode = .inCell; return }
+            case "tr":
+                insertionMode = .inRow; return
+            case "tbody", "thead", "tfoot":
+                insertionMode = .inTableBody; return
+            case "caption":
+                insertionMode = .inCaption; return
+            case "colgroup":
+                insertionMode = .inColumnGroup; return
+            case "table":
+                insertionMode = .inTable; return
+            case "template":
+                insertionMode = .inTemplate; return
+            default:
+                break
+            }
+            if last { break }
+            guard let idx = openElements.firstIndex(where: { $0 === current }), idx > 0 else { break }
+            node = openElements[idx - 1]
+        }
+        insertionMode = .inBody
+    }
+
     mutating func appendChildToCurrent(_ node: Node) {
         if let top = openElements.last {
             top.children.append(node)
@@ -2069,6 +2125,22 @@ extension TreeBuilder {
             appendChildToCurrent(.element(el))
             openElements.append(el)
             formElementPointer = el
+        case .startTag(let n, _, _) where n == "table":
+            // "A start tag whose tag name is table" in the in-table mode
+            // (§13.2.6.4.7): parse error. If the stack of open elements does
+            // not have a table element in table scope, ignore the token.
+            // Otherwise, pop until a table element has been popped, reset the
+            // insertion mode appropriately, and reconsume.
+            recordTreeError("unexpected-table-start-tag-in-table")
+            if !hasInScope("table", tableScope: true) {
+                return
+            }
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == "table" { break }
+            }
+            resetInsertionModeAppropriately()
+            process(token)
         case .startTag(let n, let attrs, _) where n == "tbody" || n == "tfoot" || n == "thead":
             insertHTMLElement(n, attrs)
             insertionMode = .inTableBody
