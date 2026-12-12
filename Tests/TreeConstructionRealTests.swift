@@ -39,13 +39,19 @@ struct TreeConstructionRealConformanceTests {
             let cases = try Harness.parseTreeConstruction(url)
             var m = 0, t = 0
             for c in cases {
-                if c.isFragment || c.scriptOn == true { continue }
+                if c.scriptOn == true { continue }
                 t += 1
-                if renderTree(c.data) == c.document { m += 1 }
+                let actual: String
+                if c.isFragment {
+                    actual = renderFragment(c.data, context: c.fragmentContext ?? "div")
+                } else {
+                    actual = renderTree(c.data)
+                }
+                if actual == c.document { m += 1 }
             }
             perFile[url.lastPathComponent] = (m, t)
         }
-        for (name, (m, t)) in perFile.sorted(by: { $0.value.1 > $1.value.1 }).prefix(12) {
+        for (name, (m, t)) in perFile.sorted(by: { $0.value.1 > $1.value.1 }).prefix(14) {
             print("  \(name): \(m)/\(t)")
         }
         #expect(unlistedFailures.isEmpty, Comment(rawValue: "unlisted tree-construction failures: " + unlistedFailures.prefix(5).joined(separator: "; ")))
