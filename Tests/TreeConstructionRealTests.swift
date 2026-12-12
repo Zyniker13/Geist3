@@ -68,7 +68,22 @@ struct TreeConstructionRealConformanceTests {
     /// Render a parsed fragment's children in the test's pipe-indented format
     /// (§13.4). The fragment's children render at depth 0.
     private func renderFragment(_ data: String, context: String) -> String {
-        let contextElement = Element(namespace: .html, localName: context)
+        // The fragment context can be "<namespace> <local name>" (e.g. "svg
+        // path", "math ms") for foreign contexts, or just the local name for
+        // HTML contexts.
+        let contextElement: Element
+        let parts = context.split(separator: " ", omittingEmptySubsequences: true)
+        if parts.count == 2 {
+            let ns: Namespace
+            switch parts[0] {
+            case "svg": ns = .svg
+            case "math": ns = .mathML
+            default: ns = .html
+            }
+            contextElement = Element(namespace: ns, localName: String(parts[1]))
+        } else {
+            contextElement = Element(namespace: .html, localName: context)
+        }
         let nodes = HTMLParser.parseFragment(data, context: contextElement)
         var lines: [String] = []
         for node in nodes {

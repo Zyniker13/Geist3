@@ -38,6 +38,12 @@ struct TreeBuilder {
     /// and the "reset the insertion mode appropriately" steps and the
     /// fragment-case rules use it.
     var fragmentContext: Element? = nil
+    /// The foreign namespace established by a fragment's context element
+    /// (§13.4): when the fragment context is an SVG or MathML element, the
+    /// fragment is parsed inside that foreign content, so subsequent element
+    /// tokens are inserted in the foreign namespace (with HTML breakout tags
+    /// still in the HTML namespace).
+    var fragmentForeignNamespace: Namespace? = nil
     /// The fragment being built (§13.4): when non-null, the parsed nodes are
     /// appended here instead of into the document, and `finish()` returns this
     /// fragment's children.
@@ -59,6 +65,12 @@ struct TreeBuilder {
         // "Reset the insertion mode appropriately" using the fragment context
         // element (§13.4): the initial insertion mode depends on the context.
         insertionMode = Self.initialInsertionModeForFragment(context)
+        // A foreign context element establishes foreign content (§13.4): the
+        // fragment is parsed inside the SVG or MathML namespace.
+        switch context.namespace {
+        case .svg, .mathML: fragmentForeignNamespace = context.namespace
+        default: fragmentForeignNamespace = nil
+        }
     }
 
     /// The initial insertion mode for fragment parsing in the context of

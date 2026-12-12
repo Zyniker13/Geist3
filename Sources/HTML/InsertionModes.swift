@@ -1221,8 +1221,21 @@ extension TreeBuilder {
         // Foreign content (§13.2.6.5): when the current node is in the SVG
         // or MathML namespace and is not an HTML integration point, the new
         // element is inserted in the foreign namespace with its attributes
-        // adjusted (§13.2.6.5's "insert a foreign element").
+        // adjusted (§13.2.6.5's "insert a foreign element"). A fragment whose
+        // context element is foreign (§13.4) establishes the same foreign
+        // namespace, except for the HTML breakout tags, which stay in the HTML
+        // namespace.
+        let foreignNS: Namespace?
         if let currentNS = currentForeignNamespace() {
+            foreignNS = currentNS
+        } else if let fragNS = fragmentForeignNamespace,
+                  openElements.isEmpty || openElements.last?.namespace == .html,
+                  !isHTMLBreakoutTag(name, attrs: attrs) {
+            foreignNS = fragNS
+        } else {
+            foreignNS = nil
+        }
+        if let currentNS = foreignNS {
             // The SVG tag-name adjustment (§13.2.6.5): the tokenizer
             // lowercases tag names, so restore the camelCase SVG element
             // names (foreignObject, clipPath, feBlend, and the others).
@@ -1526,8 +1539,20 @@ extension TreeBuilder {
         // Foreign content (§13.2.6.5): when the current node is in the SVG
         // or MathML namespace and is not an HTML integration point, the new
         // element is inserted in the foreign namespace with its attributes
-        // adjusted, even when it is a formatting element.
+        // adjusted, even when it is a formatting element. A fragment whose
+        // context element is foreign (§13.4) establishes the same foreign
+        // namespace, except for the HTML breakout tags.
+        let foreignNS: Namespace?
         if let currentNS = currentForeignNamespace() {
+            foreignNS = currentNS
+        } else if let fragNS = fragmentForeignNamespace,
+                  openElements.isEmpty || openElements.last?.namespace == .html,
+                  !isHTMLBreakoutTag(name, attrs: attrs) {
+            foreignNS = fragNS
+        } else {
+            foreignNS = nil
+        }
+        if let currentNS = foreignNS {
             // The SVG tag-name adjustment (§13.2.6.5): the tokenizer
             // lowercases tag names, so restore the camelCase SVG element
             // names (foreignObject, clipPath, feBlend, and the others).
