@@ -271,6 +271,11 @@ extension TreeBuilder {
     /// generate the implied head and body when the parse ends before they
     /// were created.
     mutating func finish() {
+        // In fragment mode (§13.4), there is no implied html, head, or body:
+        // the fragment simply holds the parsed nodes.
+        if fragment != nil {
+            return
+        }
         switch insertionMode {
         case .initial, .beforeHTML:
             // No html element yet: create it, then continue.
@@ -1970,6 +1975,11 @@ extension TreeBuilder {
         if let top = openElements.last {
             top.children.append(node)
             if case .element(let e) = node { e.parent = .element(top) }
+        } else if let fragment = fragment {
+            // Fragment mode (§13.4): with an empty stack, the node goes into
+            // the fragment being built.
+            fragment.children.append(node)
+            if case .element(let e) = node { e.parent = .documentFragment(fragment) }
         } else {
             document.children.append(node)
         }

@@ -13,9 +13,15 @@ struct TreeConstructionRealConformanceTests {
             let cases = try Harness.parseTreeConstruction(url)
             for (i, c) in cases.enumerated() {
                 total += 1
-                // Skip fragment and scripting cases for now (M4).
-                if c.isFragment || c.scriptOn == true { continue }
-                let actual = renderTree(c.data)
+                // Skip scripting cases for now (M4); fragment cases are
+                // handled below.
+                if c.scriptOn == true { continue }
+                let actual: String
+                if c.isFragment {
+                    actual = renderFragment(c.data, context: c.fragmentContext ?? "div")
+                } else {
+                    actual = renderTree(c.data)
+                }
                 if actual == c.document {
                     matched += 1
                 } else {
@@ -50,6 +56,18 @@ struct TreeConstructionRealConformanceTests {
         let doc = HTMLParser.parse(data)
         var lines: [String] = []
         renderNode(.document(doc), depth: 0, into: &lines)
+        return lines.joined(separator: "\n")
+    }
+
+    /// Render a parsed fragment's children in the test's pipe-indented format
+    /// (§13.4). The fragment's children render at depth 0.
+    private func renderFragment(_ data: String, context: String) -> String {
+        let contextElement = Element(namespace: .html, localName: context)
+        let nodes = HTMLParser.parseFragment(data, context: contextElement)
+        var lines: [String] = []
+        for node in nodes {
+            renderNode(node, depth: 0, into: &lines)
+        }
         return lines.joined(separator: "\n")
     }
 

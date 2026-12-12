@@ -72,17 +72,51 @@ public enum HTMLParser {
         return String(out)
     }
 
+    /// Parse `string` as an HTML fragment in the context of `context`
+    /// (§13.4, the HTML fragment parsing algorithm). The returned nodes are
+    /// the fragment's children.
+    public static func parseFragment(_ string: String,
+                                     context: Element) -> [Node] {
+        // Input-stream preprocessing (§13.2.3.2).
+        let normalized = normalizeNewlines(string)
+        // The tokenizer's starting state depends on the context element
+        // (§13.4's "initialize an HTML fragment parser"): title/textarea are
+        // RCDATA, style/xmp/iframe/noembed/noframes are RAWTEXT, script is
+        // the script data state, plaintext is PLAINTEXT, and everything else
+        // is the data state.
+        let startState: TokenizerState
+        switch context.localName {
+        case "title", "textarea": startState = .rcdata
+        case "style", "xmp", "iframe", "noembed", "noframes": startState = .rawtext
+        case "script": startState = .scriptData
+        case "plaintext": startState = .plaintext
+        default: startState = .data
+        }
+        var tokenizer = Tokenizer(normalized, startState: startState)
+        let tokens = tokenizer.tokenize()
+        var builder = TreeBuilder(fragmentContext: context)
+        for token in tokens {
+            builder.process(token)
+        }
+        builder.finish()
+        return builder.fragment?.children ?? []
+    }
+
     /// Parse `bytes` as an HTML fragment in the context of `context`
     /// (§13.4, fragment parsing).
     public static func parseFragment(_ bytes: some Collection<UInt8>,
                                      context: Element,
                                      encoding: String.Encoding? = nil) -> [Node] {
-        []
-    }
-
-    /// Parse `string` as an HTML fragment in the context of `context`.
-    public static func parseFragment(_ string: String,
-                                     context: Element) -> [Node] {
-        []
+        let bytes = Array(bytes)
+        let decoded: String
+        if let encoding = encoding {
+            let name = encoding.encodingStandardName ?? "UTF-8"
+            decoded = ByteStreamDecoder.decode(bytes, encoding: name).string
+        } else {
+            let sniff = EncodingSniffer.sniff(bytes)
+            let name = sniff.encoding ?? "UTF-8"
+            decoded = ByteStreamDecoder.decode(bytes, encoding: name).string
+        }
+        return parseFragment(decoded, context: context)
     }
 }

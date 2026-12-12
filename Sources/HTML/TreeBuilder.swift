@@ -33,10 +33,50 @@ struct TreeBuilder {
     /// is ignored when this is non-null (and the parser is not parsing
     /// template contents).
     var formElementPointer: Element? = nil
+    /// The parser's fragment context element (§13.4): when non-null, the
+    /// parser is parsing an HTML fragment in the context of this element,
+    /// and the "reset the insertion mode appropriately" steps and the
+    /// fragment-case rules use it.
+    var fragmentContext: Element? = nil
+    /// The fragment being built (§13.4): when non-null, the parsed nodes are
+    /// appended here instead of into the document, and `finish()` returns this
+    /// fragment's children.
+    var fragment: DocumentFragment? = nil
     /// The parser pause and other flags are not needed here.
 
     init() {
         document = Document()
+    }
+
+    /// Initialize a tree builder for fragment parsing (§13.4) in the context
+    /// of `context`: the parsed nodes go into a fresh document fragment, and
+    /// the initial insertion mode is reset using the context element.
+    init(fragmentContext context: Element) {
+        self.init()
+        fragmentContext = context
+        let frag = DocumentFragment()
+        fragment = frag
+        // "Reset the insertion mode appropriately" using the fragment context
+        // element (§13.4): the initial insertion mode depends on the context.
+        insertionMode = Self.initialInsertionModeForFragment(context)
+    }
+
+    /// The initial insertion mode for fragment parsing in the context of
+    /// `context` (§13.4's "reset the insertion mode appropriately", applied
+    /// to the context element).
+    static func initialInsertionModeForFragment(_ context: Element) -> InsertionMode {
+        switch context.localName {
+        case "td", "th": return .inCell
+        case "tr": return .inRow
+        case "tbody", "thead", "tfoot": return .inTableBody
+        case "caption": return .inCaption
+        case "colgroup": return .inColumnGroup
+        case "table": return .inTable
+        case "template": return .inTemplate
+        case "frameset": return .inFrameset
+        case "head": return .inHead
+        default: return .inBody
+        }
     }
 
     /// The current node: the top of the stack of open elements, or the

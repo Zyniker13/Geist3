@@ -22,6 +22,12 @@ struct PublicAPITests {
     @Test func parseFragmentReturnsNodes() {
         let context = Element(namespace: .html, localName: "div")
         let nodes = HTMLParser.parseFragment("<p>hi</p>", context: context)
-        #expect(nodes.isEmpty)
+        // §13.4: the fragment holds the parsed nodes, not an empty list.
+        #expect(!nodes.isEmpty)
+        if case .element(let p) = nodes.first, p.localName == "p" {
+            #expect(p.children.count == 1)
+        } else {
+            Issue.record("expected a <p> element in the fragment")
+        }
     }
 }
