@@ -396,6 +396,20 @@ extension TreeBuilder {
         switch token {
         case .comment(let data):
             insertElementComment(data)
+        case .character(let text):
+            // "A character token that is one of U+0009, U+000A, U+000C,
+            // U+000D, or U+0020" in the in-head mode (§13.2.6.4.4): insert
+            // the character (it stays in the head). Non-whitespace characters
+            // fall to "anything else", which pops the head and reconsumes in
+            // the after-head mode.
+            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                                 || $0 == "\r" || $0 == " " }) {
+                insertText(text)
+            } else {
+                openElements.removeLast()
+                insertionMode = .afterHead
+                processAfterHead(token)
+            }
         case .startTag(let n, _, _) where n == "head":
             recordTreeError("unexpected-start-tag-after-head")
         case .endTag(name: "head"):
