@@ -1896,14 +1896,15 @@ extension TreeBuilder {
             return
         }
         generateImpliedEndTags()
-        if case .element(let current) = currentNode, !isHeading(current.localName)
-            || current.localName != name {
+        if case .element(let current) = currentNode, current.localName != name {
             recordTreeError("unexpected-end-tag-heading-mismatch")
         }
-        // Pop until an element with the same tag name has been popped.
+        // Pop until an h1-h6 heading element has been popped (§13.2.6.4.5's
+        // h1-h6 end tag): the loop stops at the first heading it removes,
+        // which may be a different heading than the token's name.
         while let top = openElements.last {
             openElements.removeLast()
-            if top.localName == name { break }
+            if isHeading(top.localName) { break }
         }
     }
 
