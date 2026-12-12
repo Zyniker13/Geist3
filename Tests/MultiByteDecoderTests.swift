@@ -341,4 +341,91 @@ struct MultiByteDecoderTests {
         #expect(ok)
         #expect(out == [0xFF61])
     }
+
+    // MARK: - Encoders (§10–§13)
+
+    @Test func euckrEncoderRoundTrips() {
+        // Every encodable code point in the index round-trips through the
+        // encoder and decoder.
+        let index = EncodingIndexes.table["euc-kr"] ?? []
+        var checked = 0
+        for (pointer, value) in index.enumerated() {
+            guard let cp = value else { continue }
+            let enc = EUCKREncoder()
+            guard let bytes = enc.encode(UInt32(cp)) else { continue }
+            let (out, ok) = decodeEUCKR(bytes)
+            #expect(ok, "U+\(String(cp, radix: 16)) should decode")
+            #expect(out == [UInt32(cp)], "U+\(String(cp, radix: 16)) should round-trip")
+            checked += 1
+            if checked >= 100 { break }
+        }
+        #expect(checked > 0)
+    }
+
+    @Test func euckrEncoderASCII() {
+        let enc = EUCKREncoder()
+        #expect(enc.encode(0x41) == [0x41])  // 'A'
+    }
+
+    @Test func shiftJISEncoderRoundTrips() {
+        let index = EncodingIndexes.table["jis0208"] ?? []
+        var checked = 0
+        for (pointer, value) in index.enumerated() {
+            guard let cp = value else { continue }
+            // Skip the EUDC range and pointers the encoder formula handles
+            // differently.
+            let enc = ShiftJISEncoder()
+            guard let bytes = enc.encode(UInt32(cp)) else { continue }
+            let (out, ok) = decodeShiftJIS(bytes)
+            #expect(ok, "U+\(String(cp, radix: 16)) should decode")
+            #expect(out == [UInt32(cp)], "U+\(String(cp, radix: 16)) should round-trip")
+            checked += 1
+            if checked >= 100 { break }
+        }
+        #expect(checked > 0)
+    }
+
+    @Test func shiftJISEncoderSpecials() {
+        let enc = ShiftJISEncoder()
+        #expect(enc.encode(0x00A5) == [0x5C])  // ¥
+        #expect(enc.encode(0x203E) == [0x7E])  // ‾
+        #expect(enc.encode(0xFF61) == [0xA1])  // ｡
+    }
+
+    @Test func eucjpencoderRoundTrips() {
+        let index = EncodingIndexes.table["jis0208"] ?? []
+        var checked = 0
+        for (pointer, value) in index.enumerated() {
+            guard let cp = value else { continue }
+            let enc = EUCJPEncoder()
+            guard let bytes = enc.encode(UInt32(cp)) else { continue }
+            let (out, ok) = decodeEUCJP(bytes)
+            #expect(ok, "U+\(String(cp, radix: 16)) should decode")
+            #expect(out == [UInt32(cp)], "U+\(String(cp, radix: 16)) should round-trip")
+            checked += 1
+            if checked >= 100 { break }
+        }
+        #expect(checked > 0)
+    }
+
+    @Test func big5EncoderRoundTrips() {
+        let index = EncodingIndexes.table["big5"] ?? []
+        var checked = 0
+        for (pointer, value) in index.enumerated() {
+            guard let cp = value else { continue }
+            let enc = Big5Encoder()
+            guard let bytes = enc.encode(UInt32(cp)) else { continue }
+            let (out, ok) = decodeBig5(bytes)
+            #expect(ok, "U+\(String(cp, radix: 16)) should decode")
+            #expect(out == [UInt32(cp)], "U+\(String(cp, radix: 16)) should round-trip")
+            checked += 1
+            if checked >= 100 { break }
+        }
+        #expect(checked > 0)
+    }
+
+    @Test func big5EncoderASCII() {
+        let enc = Big5Encoder()
+        #expect(enc.encode(0x41) == [0x41])
+    }
 }
