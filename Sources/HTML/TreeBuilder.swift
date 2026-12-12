@@ -28,6 +28,11 @@ struct TreeBuilder {
     /// content fragment following this hierarchy, separate from the main
     /// stack of open elements.
     var templateContentElements: [Element] = []
+    /// The parser's form element pointer (§13.2.6.2): the form element
+    /// currently being parsed, or nil when no form is open. A form start tag
+    /// is ignored when this is non-null (and the parser is not parsing
+    /// template contents).
+    var formElementPointer: Element? = nil
     /// The parser pause and other flags are not needed here.
 
     init() {

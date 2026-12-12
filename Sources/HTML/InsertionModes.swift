@@ -700,6 +700,32 @@ extension TreeBuilder {
         // otherwise, reconstruct the active formatting elements and insert the
         // select through the normal in-body path (which foster parents when
         // misnested in a table), then set the frameset-ok flag to "not ok".
+        // "A start tag whose tag name is form" (§13.2.6.4.5): if the form
+        // element pointer is not null and the parser is not parsing template
+        // contents, parse error and ignore the token. Otherwise, close a p
+        // element if one is in button scope, insert the form, and set the
+        // form element pointer to it.
+        if name == "form" {
+            if formElementPointer != nil, templateInsertionModes.isEmpty {
+                recordTreeError("unexpected-form-start-tag")
+                return
+            }
+            if hasPInButtonScope() {
+                generateImpliedEndTags(except: "p")
+                if case .element(let c) = currentNode, c.localName == "p" {
+                    while let top = openElements.last {
+                        openElements.removeLast()
+                        if top.localName == "p" { break }
+                    }
+                }
+            }
+            let el = Element(namespace: .html, localName: "form")
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            formElementPointer = el
+            return
+        }
         if name == "select" {
             if hasInScope("select") {
                 recordTreeError("unexpected-select-start-tag")
@@ -1919,6 +1945,21 @@ extension TreeBuilder {
     /// The in-table insertion mode (§13.2.6.4.7, the parts that apply).
     mutating func processInTable(_ token: Token) {
         switch token {
+        case .startTag(let n, let attrs, _) where n == "form":
+            // "A start tag whose tag name is form" in the in-table mode
+            // (§13.2.6.4.7): parse error. If the form element pointer is not
+            // null and the parser is not parsing template contents, ignore the
+            // token. Otherwise, insert an HTML element for the token and set
+            // the form element pointer to it.
+            recordTreeError("unexpected-form-in-table")
+            if formElementPointer != nil, templateInsertionModes.isEmpty {
+                return
+            }
+            let el = Element(namespace: .html, localName: "form")
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            formElementPointer = el
         case .startTag(let n, let attrs, _) where n == "tbody" || n == "tfoot" || n == "thead":
             insertHTMLElement(n, attrs)
             insertionMode = .inTableBody
