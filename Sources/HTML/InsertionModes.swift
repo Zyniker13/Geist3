@@ -1692,6 +1692,13 @@ extension TreeBuilder {
                     }
                     node.children = []
                 }
+                // The "Keep" case (§13.2.6.4.5's inner loop): if lastNode is
+                // non-null, append lastNode to node, then set lastNode to node.
+                if let ln = lastNode {
+                    ln.parent = .element(clone)
+                    clone.children.append(.element(ln))
+                }
+                lastNode = clone
                 node = clone
                 if !bookmarkMoved, let bm = bookmark {
                     // Move the bookmark to immediately after the new node.
@@ -1699,15 +1706,14 @@ extension TreeBuilder {
                     bookmarkMoved = true
                 }
             }
-            // 12–17. The "Keep" case for a non-sanitizing parser. The
-            // expected structure (verified against the adoption fixtures)
-            // is: the formatting element stays where it is in the tree but
-            // is left empty; the furthest block's subtree moves up to be a
-            // sibling of the formatting element under the common ancestor;
-            // a fresh clone of the formatting element becomes the furthest
-            // block's only child; and the clone replaces the formatting
-            // element in the list and the stack, immediately below the
-            // furthest block.
+            // 12–17. The "Keep" case for a non-sanitizing parser
+            // (§13.2.6.4.5). The formatting element stays where it is in the
+            // tree but is left empty; the furthest block's subtree moves up to
+            // be a sibling of the formatting element under the common
+            // ancestor; a fresh clone of the formatting element becomes the
+            // furthest block's only child; and the clone replaces the
+            // formatting element in the list and the stack, immediately below
+            // the furthest block.
             let newElement = cloneElement(formattingElement)
 
             // Move the furthest block's subtree up out of the formatting
