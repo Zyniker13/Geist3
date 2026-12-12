@@ -729,6 +729,34 @@ extension TreeBuilder {
             recordTreeError("unexpected-start-tag-ignored")
             return
         }
+        // "A start tag whose tag name is frameset" in the in-body mode
+        // (§13.2.6.4.5): parse error. If the stack of open elements has only
+        // one node on it, or if the second element on the stack is not a body
+        // element (the fragment case, or a template element on the stack),
+        // ignore the token. If the frameset-ok flag is "not ok", ignore the
+        // token. Otherwise, remove the body element and pop to the html
+        // element, then switch to the in-frameset mode.
+        if name == "frameset" {
+            recordTreeError("unexpected-start-tag-frameset-in-body")
+            if openElements.count <= 1 || openElements[1].localName != "body"
+                || openElements.contains(where: { $0.localName == "template" }) {
+                return
+            }
+            // Remove the body element from its parent and pop to the html
+            // element, then insert the frameset and switch to in-frameset.
+            if openElements.count >= 2 {
+                openElements.remove(at: 1)
+            }
+            while openElements.count > 1 {
+                openElements.removeLast()
+            }
+            let el = Element(namespace: .html, localName: "frameset")
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            insertionMode = .inFrameset
+            return
+        }
         // "A start tag whose tag name is one of rb, rtc, rp, rt"
         // (§13.2.6.4.5): if the stack has a ruby element in scope, generate
         // implied end tags; if the current node is not now a ruby element,
