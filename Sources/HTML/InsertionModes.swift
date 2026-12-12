@@ -640,6 +640,45 @@ extension TreeBuilder {
             }
             return
         }
+        // "A start tag whose tag name is one of dd, dt, li" (§13.2.6.4.5):
+        // set the frameset-ok flag to "not ok"; walk up the stack of open
+        // elements looking for a dd, dt, or li element, stopping at a special
+        // element that is not an address, div, or p; when one is found, close
+        // it; then close a p element if one is in button scope; insert.
+        if name == "dd" || name == "dt" || name == "li" {
+            var node = openElements.last
+            while let current = node {
+                if current.localName == name {
+                    generateImpliedEndTags(except: name)
+                    if case .element(let c) = currentNode, c.localName != name {
+                        recordTreeError("unexpected-list-item-start-tag")
+                    }
+                    while let top = openElements.last {
+                        openElements.removeLast()
+                        if top.localName == name { break }
+                    }
+                    break
+                }
+                if isSpecial(current),
+                   current.localName != "address",
+                   current.localName != "div",
+                   current.localName != "p" {
+                    break
+                }
+                node = openElements[openElements.firstIndex(where: { $0 === current })! - 1]
+            }
+            if hasPInButtonScope() {
+                generateImpliedEndTags(except: "p")
+                if case .element(let c) = currentNode, c.localName == "p" {
+                    while let top = openElements.last {
+                        openElements.removeLast()
+                        if top.localName == "p" { break }
+                    }
+                }
+            }
+            insertHTMLElement(name, attrs)
+            return
+        }
         if closesAP(name) {
             // "If the stack of open elements has a p element in button scope,
             // then close a p element" (§13.2.6.4.5). Closing a p element means
