@@ -157,6 +157,7 @@ public enum Harness {
         public var input: [[Any?]]
         public var expected: [String]
         public var xhtml: [String]?
+        public var optionsRaw: Any?
     }
 
     /// Parse a serializer .test file (JSON: {"tests": [...]}).
@@ -169,7 +170,8 @@ public enum Harness {
         }
         return try tests.map { t in
             var c = SerializerCase(description: t["description"] as? String ?? "",
-                                   input: [], expected: [], xhtml: nil)
+                                   input: [], expected: [], xhtml: nil,
+                                   optionsRaw: t["options"])
             if let inp = t["input"] as? [[Any?]] { c.input = inp }
             if let exp = t["expected"] as? [String] { c.expected = exp }
             if let x = t["xhtml"] as? [String] { c.xhtml = x }
