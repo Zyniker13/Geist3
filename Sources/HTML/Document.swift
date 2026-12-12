@@ -57,6 +57,12 @@ public final class Document: @unchecked Sendable {
             if case .element(let e) = $0 { return e } else { return nil }
         }.first
     }
+
+    /// The document's text content: the concatenation of every descendant
+    /// text node's data (the tree API's text content).
+    public var textContent: String {
+        rootElement?.textContent ?? ""
+    }
 }
 
 /// A `<!DOCTYPE>` (§13.2.6.4.3, the before-HTML insertion mode's doctype
@@ -92,6 +98,56 @@ public final class Element: @unchecked Sendable {
     /// The attribute with the given name in the HTML namespace, if present.
     public func attribute(_ name: String) -> String? {
         attributes.first { $0.name == name && $0.namespace == .html }?.value
+    }
+
+    /// The attribute with the given name in the given namespace, if present
+    /// (the tree API's attribute lookup by namespace and name).
+    public func attribute(_ name: String, namespace: Namespace) -> String? {
+        attributes.first { $0.name == name && $0.namespace == namespace }?.value
+    }
+
+    /// The element's text content: the concatenation of every descendant
+    /// text node's data (§13.2.6.5.2.5's text handling, exposed as the tree
+    /// API's text content).
+    public var textContent: String {
+        var out = ""
+        for child in children {
+            if case .text(let t) = child {
+                out += t.data
+            } else if case .element(let e) = child {
+                out += e.textContent
+            }
+        }
+        return out
+    }
+
+    /// The element's child elements (those whose node is an element).
+    public var childElements: [Element] {
+        children.compactMap {
+            if case .element(let e) = $0 { return e } else { return nil }
+        }
+    }
+
+    /// The first child element, if any.
+    public var firstElementChild: Element? {
+        childElements.first
+    }
+
+    /// Every descendant element, in document order (the tree API's
+    /// navigation).
+    public var descendantElements: [Element] {
+        var out: [Element] = []
+        for child in childElements {
+            out.append(child)
+            out.append(contentsOf: child.descendantElements)
+        }
+        return out
+    }
+
+    /// The elements with the given local name among the descendants, in
+    /// document order (the tree API's navigation).
+    public func elements(withLocalName name: String) -> [Element] {
+        descendantElements.filter { $0.localName == name }
     }
 }
 

@@ -127,4 +127,31 @@ public enum HTMLParser {
         }
         return parseFragment(decoded, context: context)
     }
+
+    /// The streaming token API (§13.2.5): tokenize `string` and return the
+    /// token stream, for callers who don't need a tree. The tokens are the
+    /// tokenizer's output (§13.2.5.5's character, §13.2.5.7's start tag, and
+    /// the others).
+    public static func tokenize(_ string: String) -> [Token] {
+        let normalized = normalizeNewlines(string)
+        var tokenizer = Tokenizer(normalized)
+        return tokenizer.tokenize()
+    }
+
+    /// The streaming token API for bytes: decode with `encoding` (nil means
+    /// the sniffing algorithm decides), then tokenize.
+    public static func tokenize(_ bytes: some Collection<UInt8>,
+                                encoding: String.Encoding? = nil) -> [Token] {
+        let bytes = Array(bytes)
+        let decoded: String
+        if let encoding = encoding {
+            let name = encoding.encodingStandardName ?? "UTF-8"
+            decoded = ByteStreamDecoder.decode(bytes, encoding: name).string
+        } else {
+            let sniff = EncodingSniffer.sniff(bytes)
+            let name = sniff.encoding ?? "UTF-8"
+            decoded = ByteStreamDecoder.decode(bytes, encoding: name).string
+        }
+        return tokenize(decoded)
+    }
 }
