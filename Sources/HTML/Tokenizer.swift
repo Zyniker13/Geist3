@@ -620,6 +620,11 @@ struct Tokenizer {
                 case "textarea", "title", "noscript":
                     state = .rcdata
                     didSwitchContentModelState = true
+                case "plaintext":
+                    // The PLAINTEXT state (§13.2.5.5): every character is
+                    // text until EOF; there is no way to switch back.
+                    state = .plaintext
+                    didSwitchContentModelState = true
                 default:
                     break
                 }
