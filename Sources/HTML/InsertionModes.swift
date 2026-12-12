@@ -755,17 +755,15 @@ extension TreeBuilder {
             recordTreeError("unexpected-html-start-tag-in-body")
             if !openElements.contains(where: { $0.localName == "template" }),
                let htmlElement = openElements.first(where: { $0.localName == "html" }) {
-                // The html5lib tree puts the merged token's attributes ahead
-                // of the html element's existing ones, adding only names the
-                // element does not already have.
-                var merged: [Attribute] = []
+                // Merge the token's attributes into the html element, adding
+                // only names it does not already have (§13.2.6.4.5). The tree
+                // format lists attributes sorted, so the merge order does not
+                // matter.
                 for attr in attrs {
-                    if !htmlElement.attributes.contains(where: { $0.name == attr.name })
-                        && !merged.contains(where: { $0.name == attr.name }) {
-                        merged.append(attr)
+                    if !htmlElement.attributes.contains(where: { $0.name == attr.name }) {
+                        htmlElement.attributes.append(attr)
                     }
                 }
-                htmlElement.attributes = merged + htmlElement.attributes
             }
             return
         }

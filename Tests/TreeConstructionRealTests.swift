@@ -121,8 +121,9 @@ struct TreeConstructionRealConformanceTests {
             }
             lines.append("\(indent)<\(nsPrefix)\(el.localName)>")
             // Each attribute renders on its own line, indented one level
-            // deeper than the element.
-            for a in el.attributes {
+            // deeper than the element. The html5lib tree-construction format
+            // lists an element's attributes sorted by name.
+            for a in el.attributes.sorted(by: { $0.name < $1.name }) {
                 lines.append("\(indent)  \(a.name)=\"\(a.value)\"")
             }
             // A template's children live in its content fragment.
