@@ -876,7 +876,10 @@ extension TreeBuilder {
         }
         // The rawtext elements in body (§13.2.6.4.5's "a start tag whose
         // tag name is textarea"): insert, push, and switch to text mode.
-        if name == "textarea" || name == "title" {
+        // Inside foreign content, title and textarea are not rawtext: they
+        // are inserted as foreign elements (§13.2.6.5), so the foreign
+        // content path handles them instead.
+        if (name == "textarea" || name == "title"), currentForeignNamespace() == nil {
             let el = Element(namespace: .html, localName: name)
             el.attributes = attrs
             appendChildToCurrent(.element(el))
