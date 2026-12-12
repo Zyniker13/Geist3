@@ -192,6 +192,10 @@ extension Tokenizer {
                 return
             }
             if c == "/" {
+                // The attribute name ends here; flush it before the
+                // self-closing marker so it is not lost.
+                if let attr = currentAttribute { appendAttributeDroppingDuplicates(attr) }
+                currentAttribute = nil
                 state = .selfClosingStartTag
                 return
             }
