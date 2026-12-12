@@ -68,4 +68,69 @@ struct MultiByteDecoderTests {
         let (_, ok) = decodeEUCKR([0xB0])
         #expect(!ok)
     }
+
+    /// Decode a byte run with the Shift_JIS decoder.
+    private func decodeShiftJIS(_ bytes: [UInt8]) -> ([UInt32], Bool) {
+        var dec = ShiftJISDecoder()
+        var out: [UInt32] = []
+        var ok = true
+        var i = 0
+        loop: while i <= bytes.count {
+            let eof = i == bytes.count
+            let step = dec.decode(eof ? nil : bytes[i], eof: eof)
+            switch step {
+            case .codePoint(let cp): out.append(cp); i += 1
+            case .continueDecoding: i += 1
+            case .error: ok = false; i += 1
+            case .restoreThenError(let b): out.append(UInt32(b)); ok = false; i += 1
+            case .finished: break loop
+            }
+        }
+        return (out, ok)
+    }
+
+    @Test func shiftJISASCIIPassesThrough() {
+        let (out, ok) = decodeShiftJIS(Array("hello".utf8))
+        #expect(ok)
+        #expect(out.map { Character(Unicode.Scalar($0)!) } == Array("hello"))
+    }
+
+    @Test func shiftJISHalfwidthKatakana() {
+        // 0xA1 is U+FF61 (｡), the first halfwidth katakana; 0xB1 is U+FF71.
+        let (out, ok) = decodeShiftJIS([0xA1])
+        #expect(ok)
+        #expect(out == [0xFF61])
+        let (out2, ok2) = decodeShiftJIS([0xB1])
+        #expect(ok2)
+        #expect(out2 == [0xFF71])
+    }
+
+    @Test func shiftJISTwoByteSequence() {
+        // 0x90A4 decodes to whatever the jis0208 index holds at its pointer.
+        // lead 0x90 (<0xA0 so leadingOffset 0x81), trail 0xA4 (>=0x7F so
+        // offset 0x41): pointer = (0x90-0x81)*188 + 0xA4 - 0x41 = 15*188 + 99
+        // = 2919.
+        let index = EncodingIndexes.table["jis0208"] ?? []
+        let expected = index.count > 2919 ? index[2919] : nil
+        let (out, ok) = decodeShiftJIS([0x90, 0xA4])
+        #expect(ok)
+        if let cp = expected {
+            #expect(out == [UInt32(cp)])
+        }
+    }
+
+    @Test func shiftJISEUDCRange() {
+        // The EUDC range 8836-10715 maps to U+E000-U+EFFD. A lead/trail that
+        // lands in that range decodes to a private-use code point.
+        // 0xF0 0x40: lead 0xF0 (>=0xA0 so leadingOffset 0xC1), trail 0x40 (<0x7F so offset 0x40)
+        // pointer = (0xF0-0xC1)*188 + 0x40 - 0x40 = 47*188 = 8836 -> U+E000
+        let (out, ok) = decodeShiftJIS([0xF0, 0x40])
+        #expect(ok)
+        #expect(out == [0xE000])
+    }
+
+    @Test func shiftJISLoneLeadingByteAtEOFIsError() {
+        let (_, ok) = decodeShiftJIS([0x90])
+        #expect(!ok)
+    }
 }
