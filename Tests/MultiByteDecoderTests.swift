@@ -288,4 +288,57 @@ struct MultiByteDecoderTests {
         let (_, ok) = decodeGB18030([0x81])
         #expect(!ok)
     }
+
+    /// Decode a byte run with the ISO-2022-JP decoder.
+    private func decodeISO2022JP(_ bytes: [UInt8]) -> ([UInt32], Bool) {
+        var dec = ISO2022JPDecoder()
+        var out: [UInt32] = []
+        var ok = true
+        var i = 0
+        loop: while i <= bytes.count {
+            let eof = i == bytes.count
+            let step = dec.decode(eof ? nil : bytes[i], eof: eof)
+            switch step {
+            case .codePoint(let cp): out.append(cp); i += 1
+            case .continueDecoding: i += 1
+            case .error: ok = false; i += 1
+            case .restoreThenError(let b): out.append(UInt32(b)); ok = false; i += 1
+            case .finished: break loop
+            }
+        }
+        return (out, ok)
+    }
+
+    @Test func iso2022jpASCIIPassesThrough() {
+        let (out, ok) = decodeISO2022JP(Array("hello".utf8))
+        #expect(ok)
+        #expect(out.map { Character(Unicode.Scalar($0)!) } == Array("hello"))
+    }
+
+    @Test func iso2022jpEscapeToASCII() {
+        // ESC ( B switches to ASCII; then "A" is U+0041.
+        let (out, ok) = decodeISO2022JP([0x1B, 0x28, 0x42, 0x41])
+        #expect(ok)
+        #expect(out == [0x0041])
+    }
+
+    @Test func iso2022jpTwoByteJIS() {
+        // ESC $ B switches to the leading-byte state; 0x24 0x22 is a
+        // two-byte jis0208 sequence. ESC $ B 0x24 0x22:
+        // pointer = (0x24-0x21)*94 + 0x22-0x21 = 3*94 + 1 = 283.
+        let index = EncodingIndexes.table["jis0208"] ?? []
+        let expected = index.count > 283 ? index[283] : nil
+        let (out, ok) = decodeISO2022JP([0x1B, 0x24, 0x42, 0x24, 0x22])
+        #expect(ok)
+        if let cp = expected {
+            #expect(out == [UInt32(cp)])
+        }
+    }
+
+    @Test func iso2022jpKatakana() {
+        // ESC ( I switches to katakana; 0x21 is U+FF61 (｡).
+        let (out, ok) = decodeISO2022JP([0x1B, 0x28, 0x49, 0x21])
+        #expect(ok)
+        #expect(out == [0xFF61])
+    }
 }

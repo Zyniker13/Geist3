@@ -373,3 +373,130 @@ struct GB18030Decoder {
         return .error
     }
 }
+
+/// The ISO-2022-JP decoder (§12.2.1 of the Encoding Standard).
+///
+/// It is an escape-sequence state machine. The decoder state starts in ASCII;
+/// the output state tracks whether a character was last output (for the
+/// error-recovery rule). The escape sequences switch the state: `ESC ( B`
+/// (ASCII), `ESC ( J` (Roman), `ESC ( I` (katakana), and `ESC $ B` / `ESC $ @`
+/// (the leading-byte state, whose two-byte sequences index jis0208).
+struct ISO2022JPDecoder {
+    private let jis0208: [Int?]
+
+    /// The decoder's state.
+    private enum State {
+        case ascii, roman, katakana, leadingByte, trailingByte, escapeStart, escape
+    }
+
+    private var state: State = .ascii
+    private var outputState: State = .ascii
+    private var leading: UInt8 = 0x00
+    private var output = false
+
+    init() {
+        jis0208 = EncodingIndexes.table["jis0208"] ?? []
+    }
+
+    mutating func decode(_ byte: UInt8?, eof: Bool) -> EUCKRDecoder.DecodeStep {
+        switch state {
+        case .ascii:
+            if eof { return .finished }
+            let b = byte!
+            if b == 0x1B { state = .escapeStart; return .continueDecoding }
+            if b <= 0x7F && b != 0x0E && b != 0x0F {
+                output = false
+                return .codePoint(UInt32(b))
+            }
+            output = false
+            return .error
+        case .roman:
+            if eof { return .finished }
+            let b = byte!
+            if b == 0x1B { state = .escapeStart; return .continueDecoding }
+            if b == 0x5C { output = false; return .codePoint(0x00A5) }
+            if b == 0x7E { output = false; return .codePoint(0x203E) }
+            if b <= 0x7F && b != 0x0E && b != 0x0F && b != 0x5C && b != 0x7E {
+                output = false
+                return .codePoint(UInt32(b))
+            }
+            output = false
+            return .error
+        case .katakana:
+            if eof { return .finished }
+            let b = byte!
+            if b == 0x1B { state = .escapeStart; return .continueDecoding }
+            if b >= 0x21 && b <= 0x5F {
+                output = false
+                return .codePoint(0xFF61 - 0x21 + UInt32(b))
+            }
+            output = false
+            return .error
+        case .leadingByte:
+            if eof { return .finished }
+            let b = byte!
+            if b == 0x1B { state = .escapeStart; return .continueDecoding }
+            if b >= 0x21 && b <= 0x7E {
+                output = false
+                leading = b
+                state = .trailingByte
+                return .continueDecoding
+            }
+            output = false
+            return .error
+        case .trailingByte:
+            if eof { state = .leadingByte; return .error }
+            let b = byte!
+            if b == 0x1B { state = .escapeStart; return .error }
+            if b >= 0x21 && b <= 0x7E {
+                state = .leadingByte
+                let pointer = (Int(leading) - 0x21) * 94 + (Int(b) - 0x21)
+                if pointer >= 0 && pointer < jis0208.count, let cp = jis0208[pointer] {
+                    return .codePoint(UInt32(cp))
+                }
+                return .error
+            }
+            state = .leadingByte
+            return .error
+        case .escapeStart:
+            if eof {
+                output = false
+                state = outputState
+                return .error
+            }
+            let b = byte!
+            if b == 0x24 || b == 0x28 {
+                leading = b
+                state = .escape
+                return .continueDecoding
+            }
+            output = false
+            state = outputState
+            return .error
+        case .escape:
+            if eof {
+                output = false
+                state = outputState
+                return .error
+            }
+            let b = byte!
+            let lead = leading
+            leading = 0x00
+            var newState: State? = nil
+            if lead == 0x28 && b == 0x42 { newState = .ascii }
+            if lead == 0x28 && b == 0x4A { newState = .roman }
+            if lead == 0x28 && b == 0x49 { newState = .katakana }
+            if lead == 0x24 && (b == 0x40 || b == 0x42) { newState = .leadingByte }
+            if let ns = newState {
+                state = ns
+                outputState = ns
+                let wasOutput = output
+                output = true
+                return wasOutput ? .error : .continueDecoding
+            }
+            output = false
+            state = outputState
+            return .error
+        }
+    }
+}
