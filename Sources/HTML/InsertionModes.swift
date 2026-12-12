@@ -922,6 +922,12 @@ extension TreeBuilder {
                 reconstructActiveFormattingElements()
                 insertHTMLElement(name, attrs)
             } else {
+                // Outside a select, an option start tag still closes a
+                // previous option element when it is the current node (the
+                // html5lib tree builder's behavior; §13.2.6.4.5).
+                if case .element(let current) = currentNode, current.localName == "option" {
+                    openElements.removeLast()
+                }
                 insertHTMLElement(name, attrs)
             }
             return
