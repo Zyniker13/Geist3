@@ -21,10 +21,13 @@ extension Tokenizer {
             doctypeSystem = ""
             state = .doctypeSystemIdentifierSingleQuoted
         default:
+            // "Anything else": missing-quote-before-doctype-system-identifier
+            // parse error; set force-quirks and reconsume in the bogus DOCTYPE
+            // state (§13.2.5.62), which ignores everything until the ">".
             recordError("missing-quote-before-doctype-system-identifier")
-            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
-                        systemIdentifier: doctypeSystem, correct: false)
-            state = .data
+            doctypeCorrect = false
+            state = .bogusDoctype
+            stream.reconsume()
         }
     }
 
@@ -42,13 +45,19 @@ extension Tokenizer {
             doctypeSystem = ""
             state = .doctypeSystemIdentifierSingleQuoted
         case ">":
+            recordError("missing-doctype-system-identifier")
+            doctypeCorrect = false
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
-                        systemIdentifier: doctypeSystem, correct: false)
+                        systemIdentifier: doctypeSystem, correct: doctypeCorrect)
             state = .data
         default:
-            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
-                        systemIdentifier: doctypeSystem, correct: false)
-            state = .data
+            // "Anything else": missing-quote-before-doctype-system-identifier
+            // parse error; set force-quirks and reconsume in the bogus DOCTYPE
+            // state (§13.2.5.64), which ignores everything until the ">".
+            recordError("missing-quote-before-doctype-system-identifier")
+            doctypeCorrect = false
+            state = .bogusDoctype
+            stream.reconsume()
         }
     }
 
