@@ -16,6 +16,10 @@ extension Tokenizer {
         recordError("invalid-first-character-of-processing-instruction-target")
         convertTempBufferToComment()
         state = .bogusComment
+        // `c` was already consumed above; stepBogusComment consumes its own
+        // character, so reconsume `c` for it to reprocess (otherwise it eats
+        // the next character). §13.2.5.72's "anything else".
+        stream.reconsume()
         stepBogusComment(c)
     }
 

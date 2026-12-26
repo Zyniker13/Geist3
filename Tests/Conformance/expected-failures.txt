@@ -26,7 +26,6 @@ serializer/optionaltags.test: th end-tag followed by td start-tag: serializer mi
 serializer/optionaltags.test: th end-tag followed by th start-tag: serializer mismatch (M5)
 serializer/optionaltags.test: tr end-tag followed by tr start-tag: serializer mismatch (M5)
 tokenizer/domjs.test: lowercase endtags: tokenizer not implemented (M2)
-tokenizer/test3.test: <? \u0000: tokenizer not implemented (M2)
 tokenizer/test3.test: <a a =>: tokenizer not implemented (M2)
 tokenizer/xmlViolation.test: Double hyphen in comment: tokenizer not implemented (M2)
 tokenizer/xmlViolation.test: Non-XML character: tokenizer not implemented (M2)
