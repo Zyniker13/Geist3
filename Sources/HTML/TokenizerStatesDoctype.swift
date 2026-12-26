@@ -104,13 +104,13 @@ extension Tokenizer {
                 }
             }
             // Unexpected character: invalid-character-sequence-after-
-            // doctype-name parse error, ignore until ">".
+            // doctype-name parse error. The spec (§13.2.5.16) sets the
+            // force-quirks flag and reconsumes in the bogus DOCTYPE state,
+            // which ignores everything until the tag's ">".
             recordError("invalid-character-sequence-after-doctype-name")
-            while let c = stream.current, c != ">" { stream.consume() }
-            if stream.current == ">" { stream.consume() }
-            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
-                        systemIdentifier: doctypeSystem, correct: false)
-            state = .data
+            doctypeCorrect = false
+            state = .bogusDoctype
+            stream.reconsume()
         }
     }
 

@@ -117,7 +117,22 @@ struct TreeConstructionConformanceTests {
         case .document(let doc):
             for child in doc.children { renderNode(child, depth: 0, into: &lines) }
         case .documentType(let dt):
-            lines.append("\(indent)<!DOCTYPE \(dt.name)>")
+            // The html5lib tree format prints the doctype's public and
+            // system identifiers when present: "<!DOCTYPE name>",
+            // "<!DOCTYPE name "public">", or "<!DOCTYPE name "public"
+            // "system">" (empty strings are printed as "" when the
+            // identifier is present but empty).
+            var dtLine = "\(indent)<!DOCTYPE \(dt.name)"
+            if let pub = dt.publicID {
+                dtLine += " \"\(pub)\""
+                if let sys = dt.systemID {
+                    dtLine += " \"\(sys)\""
+                }
+            } else if let sys = dt.systemID {
+                dtLine += " \"\" \"\(sys)\""
+            }
+            dtLine += ">"
+            lines.append(dtLine)
         case .element(let el):
             // A non-HTML-namespace element renders as "<namespace>
             // <localName>", e.g. "<svg svg>", "<svg g>", "<math mn>"
