@@ -1,0 +1,286 @@
+// The tokenizer's DOCTYPE states, part 1 (§13.2.5.10–§13.2.5.17), split from TokenizerStates.swift (M10 step 2). No behavior change.
+
+import Foundation
+
+extension Tokenizer {
+    // MARK: - DOCTYPE state (§13.2.5.10)
+
+    /// The DOCTYPE state, entered right after "<!DOCTYPE": the next
+    /// character decides before-name, name, or the missing-whitespace
+    /// path.
+    mutating func stepDoctype(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            state = .beforeDoctypeName
+        case ">":
+            recordError("missing-doctype-name")
+            emitDoctype(name: nil, publicIdentifier: nil, systemIdentifier: nil,
+                        correct: false)
+            state = .data
+        default:
+            // Missing whitespace before the name: a parse error, but it
+            // does not affect the token's correctness.
+            recordError("missing-whitespace-before-doctype-name")
+            // The character was already consumed: start the name with it.
+            state = .doctypeName
+            var n = ""
+            appendReplacingNUL(c, to: &n)
+            doctypeName = n.lowercased()
+        }
+    }
+
+    // MARK: - Before DOCTYPE name state (§13.2.5.11)
+
+    mutating func stepBeforeDoctypeName(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            return
+        case ">":
+            recordError("missing-doctype-name")
+            emitDoctype(name: nil, publicIdentifier: nil, systemIdentifier: nil,
+                        correct: false)
+            state = .data
+        case "\u{00}":
+            recordError("unexpected-null-character")
+            state = .doctypeName
+            doctypeName = "\u{FFFD}"
+        default:
+            // The character was already consumed: start the name with it.
+            state = .doctypeName
+            var n = ""
+            appendReplacingNUL(c, to: &n)
+            doctypeName = n.lowercased()
+        }
+    }
+
+    // MARK: - DOCTYPE name state (§13.2.5.12)
+
+    mutating func stepDoctypeName(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            state = .afterDoctypeName
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: doctypeCorrect)
+            state = .data
+        case "\u{00}":
+            recordError("unexpected-null-character")
+            var n = doctypeName ?? ""
+            n.append("\u{FFFD}")
+            doctypeName = n.lowercased()
+        default:
+            var n = doctypeName ?? ""
+            appendReplacingNUL(c, to: &n)
+            doctypeName = n.lowercased()
+        }
+    }
+
+    mutating func stepAfterDoctypeName(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            return
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: doctypeCorrect)
+            state = .data
+        default:
+            if c == "\u{00}" {
+                recordError("unexpected-null-character")
+            }
+            if c.lowercased() == "p" {
+                if readKeyword("UBLIC") {
+                    state = .afterDoctypePublicKeyword
+                    return
+                }
+            }
+            if c.lowercased() == "s" {
+                if readKeyword("YSTEM") {
+                    state = .afterDoctypeSystemKeyword
+                    return
+                }
+            }
+            // Unexpected character: invalid-character-sequence-after-
+            // doctype-name parse error, ignore until ">".
+            recordError("invalid-character-sequence-after-doctype-name")
+            while let c = stream.current, c != ">" { stream.consume() }
+            if stream.current == ">" { stream.consume() }
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        }
+    }
+
+    /// Read a keyword case-insensitively; returns whether it matched
+    /// (consuming it when it did).
+    mutating func readKeyword(_ keyword: String) -> Bool {
+        for r in keyword {
+            guard let c = stream.current, c.lowercased() == r.lowercased() else { return false }
+            stream.consume()
+        }
+        return true
+    }
+
+    // MARK: - After DOCTYPE public/system keyword states (§13.2.5.17, §13.2.5.20)
+
+    /// The after DOCTYPE public keyword state (§13.2.5.17).
+    mutating func stepAfterDoctypePublicKeyword(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            state = .beforeDoctypePublicIdentifier
+        case "\"":
+            recordError("missing-whitespace-after-doctype-public-keyword")
+            doctypePublic = ""
+            state = .doctypePublicIdentifierDoubleQuoted
+        case "'":
+            recordError("missing-whitespace-after-doctype-public-keyword")
+            doctypePublic = ""
+            state = .doctypePublicIdentifierSingleQuoted
+        case ">":
+            recordError("missing-doctype-public-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        case "\u{00}":
+            recordError("missing-whitespace-after-doctype-public-keyword")
+            recordError("unexpected-null-character")
+            doctypePublic = "\u{FFFD}"
+            state = .doctypePublicIdentifierDoubleQuoted
+        default:
+            recordError("missing-quote-before-doctype-public-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        }
+    }
+
+    /// The after DOCTYPE system keyword state (§13.2.5.20).
+    mutating func stepAfterDoctypeSystemKeyword(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            state = .beforeDoctypeSystemIdentifier
+        case "\"":
+            recordError("missing-whitespace-after-doctype-system-keyword")
+            doctypeSystem = ""
+            state = .doctypeSystemIdentifierDoubleQuoted
+        case "'":
+            recordError("missing-whitespace-after-doctype-system-keyword")
+            doctypeSystem = ""
+            state = .doctypeSystemIdentifierSingleQuoted
+        case ">":
+            recordError("missing-doctype-system-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        case "\u{00}":
+            recordError("missing-whitespace-after-doctype-system-keyword")
+            recordError("unexpected-null-character")
+            doctypeSystem = "\u{FFFD}"
+            state = .doctypeSystemIdentifierDoubleQuoted
+        default:
+            recordError("missing-quote-before-doctype-system-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        }
+    }
+
+    // MARK: - Before DOCTYPE public identifier state (§13.2.5.14)
+
+    mutating func stepBeforeDoctypePublicIdentifier(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            return
+        case "\"":
+            doctypePublic = ""
+            state = .doctypePublicIdentifierDoubleQuoted
+        case "'":
+            doctypePublic = ""
+            state = .doctypePublicIdentifierSingleQuoted
+        case ">":
+            recordError("missing-doctype-public-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        default:
+            recordError("missing-quote-before-doctype-public-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        }
+    }
+
+    // MARK: - DOCTYPE public identifier states (§13.2.5.15, §13.2.5.16)
+
+    mutating func stepDoctypePublicIdentifierDoubleQuoted(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\"":
+            state = .afterDoctypePublicIdentifier
+        case ">":
+            recordError("abrupt-doctype-public-identifier")
+            // Abrupt doctype public identifier: emit as incorrect.
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        default:
+            var p = doctypePublic ?? ""
+            appendReplacingNUL(c, to: &p)
+            doctypePublic = p
+        }
+    }
+
+    mutating func stepDoctypePublicIdentifierSingleQuoted(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "'":
+            state = .afterDoctypePublicIdentifier
+        case ">":
+            recordError("abrupt-doctype-public-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        default:
+            var p = doctypePublic ?? ""
+            appendReplacingNUL(c, to: &p)
+            doctypePublic = p
+        }
+    }
+
+    // MARK: - After DOCTYPE public identifier state (§13.2.5.17)
+
+    mutating func stepAfterDoctypePublicIdentifier(_ c: Character) {
+        stream.consume()
+        switch c {
+        case "\t", "\n", "\u{0C}", "\r", " ":
+            state = .betweenDoctypePublicAndSystemIdentifiers
+        case "\"":
+            recordError("missing-whitespace-between-doctype-public-and-system-identifiers")
+            doctypeSystem = ""
+            state = .doctypeSystemIdentifierDoubleQuoted
+        case "'":
+            recordError("missing-whitespace-between-doctype-public-and-system-identifiers")
+            doctypeSystem = ""
+            state = .doctypeSystemIdentifierSingleQuoted
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: doctypeCorrect)
+            state = .data
+        default:
+            if c == "\u{00}" {
+                recordError("unexpected-null-character")
+            }
+            recordError("missing-quote-before-doctype-system-identifier")
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        }
+    }
+
+}
