@@ -46,10 +46,12 @@ struct TokenizerCoreTests {
 
     @Test func processingInstruction() {
         // "<?php echo ?>" has a valid target "php", so it is a processing
-        // instruction token with target "php" and data " echo " (§13.2.5.74).
+        // instruction token with target "php" and data "echo " (§13.2.5.74):
+        // the whitespace that ends the target is consumed, and the data runs
+        // to the "?".
         var t = Tokenizer("<?php echo ?>")
         let tokens = t.tokenize()
-        #expect(tokens == [.processingInstruction(target: "php", data: " echo ")])
+        #expect(tokens == [.processingInstruction(target: "php", data: "echo ")])
     }
 
     @Test func bogusCommentFromInvalidPI() {
