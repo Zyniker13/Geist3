@@ -40,7 +40,11 @@ struct EncodingConformanceTests {
     /// A case with no BOM, meta, or pragma resolves to the parser's
     /// default (Windows-1252 in these tests).
     private func resolves(_ c: Harness.EncodingCase, expectedDefault: String) -> Bool {
-        let expected = EncodingSniffer.getEncoding(from: c.encoding.lowercased())
+        // An empty encoding label means the case expects the parser's
+        // default (the .dat format leaves the label empty when the expected
+        // encoding is the default).
+        let expectedName = c.encoding.isEmpty ? expectedDefault : c.encoding
+        let expected = EncodingSniffer.getEncoding(from: expectedName.lowercased())
         guard let expected = expected else { return false }
         if let sniffed = EncodingSniffer.sniff(c.data).encoding {
             let got = EncodingSniffer.getEncoding(from: sniffed.lowercased())
