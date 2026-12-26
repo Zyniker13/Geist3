@@ -57,8 +57,11 @@ extension Tokenizer {
             return
         }
         if c.lowercased() == "d" {
-            stream.consume()
-            if readKeyword("OCTYPE") {
+            // Check for the whole "DOCTYPE" keyword by peeking (without
+            // consuming), so a failed match leaves the stream untouched and
+            // the "d" (and the rest of "<!d...") becomes the bogus comment's
+            // data (§13.2.5.10's "anything else").
+            if consumeKeywordIfMatching("DOCTYPE") {
                 doctypeName = nil
                 doctypePublic = nil
                 doctypeSystem = nil
@@ -66,6 +69,8 @@ extension Tokenizer {
                 state = .doctype
                 return
             }
+            // Not a doctype: the "d" is still current (unconsumed); fall
+            // through to the bogus comment, which re-reads it.
         }
         // Bogus comment: incorrectly-opened-comment parse error. Set the
         // state and let the next step process the character (it is still

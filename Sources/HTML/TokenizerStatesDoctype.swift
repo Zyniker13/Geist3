@@ -124,6 +124,25 @@ extension Tokenizer {
         return true
     }
 
+    /// True when the stream's next `keyword.count` code points match
+    /// `keyword` case-insensitively, without consuming anything.
+    func peekKeyword(_ keyword: String) -> Bool {
+        for (i, r) in keyword.enumerated() {
+            guard let c = stream.peek(i), c.lowercased() == r.lowercased() else { return false }
+        }
+        return true
+    }
+
+    /// Consume `keyword` (case-insensitively) when the stream's next code
+    /// points match it; returns whether they matched. Unlike `readKeyword`,
+    /// a failed match consumes nothing, so the caller can fall through
+    /// without losing the input.
+    mutating func consumeKeywordIfMatching(_ keyword: String) -> Bool {
+        guard peekKeyword(keyword) else { return false }
+        for _ in keyword { stream.consume() }
+        return true
+    }
+
     // MARK: - After DOCTYPE public/system keyword states (§13.2.5.17, §13.2.5.20)
 
     /// The after DOCTYPE public keyword state (§13.2.5.17).
