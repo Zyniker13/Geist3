@@ -8,6 +8,31 @@ extension TreeBuilder {
     /// The in-table insertion mode (§13.2.6.4.7, the parts that apply).
     mutating func processInTable(_ token: Token) {
         switch token {
+        case .startTag(let n, let attrs, _) where n == "style" || n == "script":
+            // "A start tag whose tag name is one of style, script" in the
+            // in-table mode (§13.2.6.4.7): process the token using the in-head
+            // rules, but insert the element at the current node (inside the
+            // table) and return to the in-table mode when its rawtext content
+            // ends (the in-head rule would return to in-head, breaking the
+            // table context).
+            let el = Element(namespace: .html, localName: n)
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            previousModeBeforeText = .inTable
+            insertionMode = .text
+        case .startTag(let n, let attrs, _) where n == "template":
+            // "A start tag whose tag name is template" in the in-table mode
+            // (§13.2.6.4.7): process the token using the in-head rules, but
+            // push "in table" (not "in head") onto the stack of template
+            // insertion modes so the template's content returns to the table.
+            let el = Element(namespace: .html, localName: "template")
+            el.attributes = attrs
+            el.content = DocumentFragment()
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            templateInsertionModes.append(.inTable)
+            insertionMode = .inTemplate
         case .startTag(let n, let attrs, _) where n == "form":
             // "A start tag whose tag name is form" in the in-table mode
             // (§13.2.6.4.7): parse error. If the form element pointer is not
