@@ -68,6 +68,8 @@ extension Tokenizer {
             stepDoctypeSystemIdentifierSingleQuoted(c)
         case .afterDoctypeSystemIdentifier:
             stepAfterDoctypeSystemIdentifier(c)
+        case .bogusDoctype:
+            stepBogusDoctype(c)
         case .commentStart, .commentStartDash, .comment, .commentEnd, .commentEndDash, .commentEndBang:
             stepComment(c)
         case .endTagSkipToClose:

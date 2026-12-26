@@ -145,16 +145,13 @@ extension Tokenizer {
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
-        case "\u{00}":
-            recordError("missing-whitespace-after-doctype-public-keyword")
-            recordError("unexpected-null-character")
-            doctypePublic = "\u{FFFD}"
-            state = .doctypePublicIdentifierDoubleQuoted
         default:
+            // "Anything else": missing-quote-before-doctype-public-identifier
+            // parse error; reconsume in the bogus DOCTYPE state (§13.2.5.57).
+            // There is no NUL rule here — a NUL falls into this case.
             recordError("missing-quote-before-doctype-public-identifier")
-            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
-                        systemIdentifier: doctypeSystem, correct: false)
-            state = .data
+            state = .bogusDoctype
+            stream.reconsume()
         }
     }
 
@@ -177,16 +174,13 @@ extension Tokenizer {
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
             state = .data
-        case "\u{00}":
-            recordError("missing-whitespace-after-doctype-system-keyword")
-            recordError("unexpected-null-character")
-            doctypeSystem = "\u{FFFD}"
-            state = .doctypeSystemIdentifierDoubleQuoted
         default:
+            // "Anything else": missing-quote-before-doctype-system-identifier
+            // parse error; reconsume in the bogus DOCTYPE state (§13.2.5.63).
+            // There is no NUL rule here — a NUL falls into this case.
             recordError("missing-quote-before-doctype-system-identifier")
-            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
-                        systemIdentifier: doctypeSystem, correct: false)
-            state = .data
+            state = .bogusDoctype
+            stream.reconsume()
         }
     }
 
@@ -283,4 +277,28 @@ extension Tokenizer {
         }
     }
 
+}
+
+// MARK: - Bogus DOCTYPE state (§13.2.5.68)
+
+extension Tokenizer {
+    /// The bogus DOCTYPE state (§13.2.5.68): everything is ignored until the
+    /// tag's ">", at which point the current (incorrect) DOCTYPE token is
+    /// emitted. A NUL is an unexpected-null-character parse error and is
+    /// ignored; EOF emits the token.
+    mutating func stepBogusDoctype(_ c: Character) {
+        stream.consume()
+        switch c {
+        case ">":
+            emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
+                        systemIdentifier: doctypeSystem, correct: false)
+            state = .data
+        case "\u{00}":
+            recordError("unexpected-null-character")
+        default:
+            // Anything else (including EOF's nil handled by the caller):
+            // ignore the character.
+            break
+        }
+    }
 }

@@ -50,6 +50,7 @@ enum TokenizerState: Equatable {
     case doctypeSystemIdentifierDoubleQuoted
     case doctypeSystemIdentifierSingleQuoted
     case afterDoctypeSystemIdentifier
+    case bogusDoctype
     case commentStart
     case commentStartDash
     case comment

@@ -244,7 +244,7 @@ struct Tokenizer {
              .doctypePublicIdentifierSingleQuoted, .afterDoctypePublicIdentifier,
              .betweenDoctypePublicAndSystemIdentifiers, .beforeDoctypeSystemIdentifier,
              .doctypeSystemIdentifierDoubleQuoted, .doctypeSystemIdentifierSingleQuoted,
-             .afterDoctypeSystemIdentifier:
+             .afterDoctypeSystemIdentifier, .bogusDoctype:
             // An unclosed doctype: eof-in-doctype parse error, emit it as
             // incorrect.
             recordError("eof-in-doctype")
