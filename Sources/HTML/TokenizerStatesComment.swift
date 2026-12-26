@@ -75,10 +75,10 @@ extension Tokenizer {
             } else if c == "!" {
                 state = .commentEndBang
             } else if c == "-" {
-                // Append a dash and reconsume in comment state: the dash
-                // is data, and another dash may follow.
+                // §13.2.5.51: append a dash to the comment's data and stay
+                // in the comment end state (no state switch); another dash
+                // may follow.
                 currentComment.append("-")
-                state = .comment
             } else {
                 // "Anything else": append two dashes and the current
                 // character, then continue in the comment state.
