@@ -191,42 +191,10 @@ extension TreeBuilder {
             return
         }
         // "A start tag whose tag name is frameset" in the in-body mode
-        // (§13.2.6.4.5): parse error. If the stack of open elements has only
-        // one node on it, or if the second element on the stack is not a body
-        // element (the fragment case, or a template element on the stack),
-        // ignore the token. If the frameset-ok flag is "not ok", ignore the
-        // token. Otherwise, remove the body element and pop to the html
-        // element, then switch to the in-frameset mode.
-        if name == "frameset" {
-            recordTreeError("unexpected-start-tag-frameset-in-body")
-            if openElements.count <= 1 || openElements[1].localName != "body"
-                || openElements.contains(where: { $0.localName == "template" }) {
-                return
-            }
-            // If the frameset-ok flag is "not ok", ignore the token
-            // (§13.2.6.4.5).
-            if !framesetOk {
-                return
-            }
-            // Remove the body element from its parent and pop to the html
-            // element, then insert the frameset and switch to in-frameset
-            // (§13.2.6.4.5). The body is removed from the document tree, not
-            // just the stack of open elements.
-            if openElements.count >= 2 {
-                let body = openElements[1]
-                openElements.remove(at: 1)
-                // Remove the body from its parent (the html element) in the
-                // document tree.
-                removeFromParent(body)
-            }
-            while openElements.count > 1 {
-                openElements.removeLast()
-            }
-            let el = Element(namespace: .html, localName: "frameset")
-            el.attributes = attrs
-            appendChildToCurrent(.element(el))
-            openElements.append(el)
-            insertionMode = .inFrameset
+        // (§13.2.6.4.5): parse error; ignore unless the second stack element
+        // is body, no template is on the stack, and frameset-ok is set; then
+        // remove the body and switch to the in-frameset mode.
+        if processInBodyFramesetTag(name, attrs) {
             return
         }
         // "A start tag whose tag name is one of rb, rtc, rp, rt"
@@ -241,22 +209,7 @@ extension TreeBuilder {
         // stack has a ruby element in scope, generate implied end tags except
         // for rtc elements; if the current node is not now a rtc or ruby
         // element, this is a parse error; then insert the element.
-        if name == "rb" || name == "rtc" || name == "rp" || name == "rt" {
-            if hasInScope("ruby") {
-                if name == "rp" || name == "rt" {
-                    generateImpliedEndTags(except: "rtc")
-                    if case .element(let current) = currentNode,
-                       current.localName != "rtc", current.localName != "ruby" {
-                        recordTreeError("unexpected-ruby-element-start-tag")
-                    }
-                } else {
-                    generateImpliedEndTags()
-                    if case .element(let current) = currentNode, current.localName != "ruby" {
-                        recordTreeError("unexpected-ruby-element-start-tag")
-                    }
-                }
-            }
-            insertHTMLElement(name, attrs)
+        if processInBodyRubyTag(name, attrs) {
             return
         }
         // "A start tag whose tag name is option" (§13.2.6.4.5): if the stack
@@ -275,129 +228,19 @@ extension TreeBuilder {
         // contents, parse error and ignore the token. Otherwise, close a p
         // element if one is in button scope, insert the form, and set the
         // form element pointer to it.
-        if name == "form" {
-            if formElementPointer != nil, templateInsertionModes.isEmpty {
-                recordTreeError("unexpected-form-start-tag")
-                return
-            }
-            if hasPInButtonScope() {
-                generateImpliedEndTags(except: "p")
-                if case .element(let c) = currentNode, c.localName == "p" {
-                    while let top = openElements.last {
-                        openElements.removeLast()
-                        if top.localName == "p" { break }
-                    }
-                }
-            }
-            let el = Element(namespace: .html, localName: "form")
-            el.attributes = attrs
-            appendChildToCurrent(.element(el))
-            openElements.append(el)
-            formElementPointer = el
-            return
-        }
-        if name == "select" {
-            if hasInScope("select") {
-                recordTreeError("unexpected-select-start-tag")
-                while let top = openElements.last {
-                    openElements.removeLast()
-                    if top.localName == "select" { break }
-                }
-            } else {
-                reconstructActiveFormattingElements()
-                insertStartTagInBody(name, attrs)
-            }
-            return
-        }
-        if name == "option" {
-            if hasInScope("select") {
-                generateImpliedEndTags(except: "optgroup")
-                if hasInScope("option") {
-                    recordTreeError("unexpected-option-start-tag")
-                } else if case .element(let current) = currentNode, current.localName == "option" {
-                    openElements.removeLast()
-                }
-                reconstructActiveFormattingElements()
-                insertHTMLElement(name, attrs)
-            } else {
-                // Outside a select, an option start tag still closes a
-                // previous option element when it is the current node (the
-                // html5lib tree builder's behavior; §13.2.6.4.5).
-                if case .element(let current) = currentNode, current.localName == "option" {
-                    openElements.removeLast()
-                }
-                insertHTMLElement(name, attrs)
-            }
-            return
-        }
-        // "A start tag whose tag name is optgroup" (§13.2.6.4.5): if the stack
-        // has a select element in scope, generate implied end tags; if the
-        // stack has an option or optgroup element in scope this is a parse
-        // error; otherwise, if the current node is an option element, pop it;
-        // reconstruct the active formatting elements; insert.
-        if name == "optgroup" {
-            if hasInScope("select") {
-                generateImpliedEndTags()
-                if hasInScope("option") || hasInScope("optgroup") {
-                    recordTreeError("unexpected-optgroup-start-tag")
-                } else if case .element(let current) = currentNode, current.localName == "option" {
-                    openElements.removeLast()
-                }
-                reconstructActiveFormattingElements()
-                insertHTMLElement(name, attrs)
-            } else {
-                insertHTMLElement(name, attrs)
-            }
-            return
-        }
-        // "A start tag whose tag name is button" (§13.2.6.4.5): if the
-        // stack has a button element in scope, parse error, generate implied
-        // end tags, and pop until a button has been popped; then insert.
-        if name == "button" {
-            if hasInScope("button") {
-                recordTreeError("unexpected-button-start-tag-in-existing-button")
-                generateImpliedEndTags()
-                popUntil("button")
-            }
-            reconstructActiveFormattingElements()
-            insertHTMLElement(name, attrs)
+        if processInBodyFormSelectTag(name, attrs) {
             return
         }
         // "A start tag whose tag name is one of h1-h6" (§13.2.6.4.5): if
         // the stack has a p element in button scope, close a p element; if
         // the current node is a heading, pop it (a parse error); then
         // insert the heading.
-        if isHeading(name) {
-            if hasPInButtonScope() {
-                generateImpliedEndTags()
-                _ = popUntilP()
-            }
-            if case .element(let current) = currentNode, isHeading(current.localName) {
-                recordTreeError("unexpected-heading-in-heading")
-                openElements.removeLast()
-            }
-            insertHTMLElement(name, attrs)
-            return
-        }
-        // "A start tag whose tag name is ... closes a p element" — the
-        // close-a-p-element rule. The set is the block-level elements plus
-        // p, li, dd, dt, and the headings (§13.2.6.4.5).
         // "A start tag whose tag name is body" in the in-body mode
         // (§13.2.6.4.5): a parse error; if the stack has a body element (the
         // second element) and no template element, merge the token's
         // attributes into the body element (an attribute is added only if the
         // body does not already have one with that name); otherwise ignore.
-        if name == "body" {
-            recordTreeError("unexpected-start-tag-after-implied-root")
-            if openElements.count >= 2, openElements[1].localName == "body",
-               !openElements.contains(where: { $0.localName == "template" }) {
-                let bodyElement = openElements[1]
-                for attr in attrs {
-                    if !bodyElement.attributes.contains(where: { $0.name == attr.name }) {
-                        bodyElement.attributes.append(attr)
-                    }
-                }
-            }
+        if processInBodyHeadingOrBodyTag(name, attrs) {
             return
         }
         // "A start tag whose tag name is one of dd, dt, li" (§13.2.6.4.5):
@@ -407,73 +250,10 @@ extension TreeBuilder {
         // it; then close a p element if one is in button scope; insert. For a
         // dd or dt start tag the walk closes the first dd or dt it finds; for
         // an li start tag it closes only an li.
-        if name == "dd" || name == "dt" || name == "li" {
-            // The set of elements this walk closes: dd and dt close either;
-            // li closes only li.
-            let closable: Set<String> = name == "li" ? ["li"] : ["dd", "dt"]
-            var node = openElements.last
-            while let current = node {
-                if closable.contains(current.localName) {
-                    let target = current.localName
-                    generateImpliedEndTags(except: target)
-                    if case .element(let c) = currentNode, c.localName != target {
-                        recordTreeError("unexpected-list-item-start-tag")
-                    }
-                    while let top = openElements.last {
-                        openElements.removeLast()
-                        if top.localName == target { break }
-                    }
-                    break
-                }
-                if isSpecial(current),
-                   current.localName != "address",
-                   current.localName != "div",
-                   current.localName != "p" {
-                    break
-                }
-                node = openElements[openElements.firstIndex(where: { $0 === current })! - 1]
-            }
-            if hasPInButtonScope() {
-                generateImpliedEndTags(except: "p")
-                if case .element(let c) = currentNode, c.localName == "p" {
-                    while let top = openElements.last {
-                        openElements.removeLast()
-                        if top.localName == "p" { break }
-                    }
-                }
-            }
-            insertHTMLElement(name, attrs)
+        if processInBodyListItemTag(name, attrs) {
             return
         }
-        if closesAP(name) {
-            // "If the stack of open elements has a p element in button scope,
-            // then close a p element" (§13.2.6.4.5). Closing a p element means
-            // "generate implied end tags, except for p elements; if the current
-            // node is not a p element, parse error; repeatedly pop the current
-            // node until a p element has been popped."
-            if hasPInButtonScope() {
-                generateImpliedEndTags(except: "p")
-                if case .element(let current) = currentNode, current.localName == "p" {
-                    // Pop until a p element has been popped.
-                    while let top = openElements.last {
-                        openElements.removeLast()
-                        if top.localName == "p" { break }
-                    }
-                } else {
-                    recordTreeError("unexpected-end-tag-after-implied-root")
-                }
-            }
-            // Foster parenting (§13.2.6.5): when the current node is a table
-            // section, the element is misnested in a table and is inserted
-            // before the table instead of inside it.
-            if let top = openElements.last, isTableSection(top) {
-                let el = Element(namespace: .html, localName: name)
-                el.attributes = attrs
-                fosterParent(.element(el), before: top)
-                if !isVoid(name) { openElements.append(el) }
-                return
-            }
-            insertHTMLElement(name, attrs)
+        if processInBodyClosesAPTag(name, attrs) {
             return
         }
         // The rawtext elements in body (§13.2.6.4.5's "a start tag whose
@@ -490,62 +270,22 @@ extension TreeBuilder {
             insertionMode = .text
             return
         }
-        // "A start tag whose tag name is table" (§13.2.6.4.5): if the
-        // stack already has a table element in scope, ignore the token;
-        // otherwise insert the table and switch to the in-table mode.
-        if name == "table" {
-            if !hasInScope("table") {
-                insertHTMLElement(name, attrs)
-                insertionMode = .inTable
-            }
-            return
-        }
         // "Any other start tag" that is a formatting element (§13.2.6.4.5):
         // reconstruct the active formatting elements, insert, and track it.
         if isFormattingElement(name) {
             insertFormattingElement(name, attrs)
             return
         }
+        // "A start tag whose tag name is table" (§13.2.6.4.5): if the
+        // stack already has a table element in scope, ignore the token;
+        // otherwise insert the table and switch to the in-table mode.
         // "A start tag whose tag name is template" (§13.2.6.4.5): insert the
         // template with a content fragment and switch to the in-template
         // mode (§13.2.6.4.11).
-        if name == "template" {
-            let el = Element(namespace: .html, localName: "template")
-            el.attributes = attrs
-            el.content = DocumentFragment()
-            appendChildToCurrent(.element(el))
-            openElements.append(el)
-            templateInsertionModes.append(.inBody)
-            insertionMode = .inTemplate
-            return
-        }
         // "A start tag whose tag name is svg or math" (§13.2.6.4.5's "any
         // other start tag" in foreign content): insert the element in the
         // SVG or MathML namespace (§13.2.6.5's foreign content).
-        if name == "svg" || name == "math" {
-            let ns: Namespace = name == "svg" ? .svg : .mathML
-            let el = Element(namespace: ns, localName: name)
-            // Adjust the foreign attributes for the token (§13.2.6.5): the
-            // namespaced attribute table and the namespace-specific
-            // adjustments apply to the svg and math elements too.
-            el.attributes = adjustForeignAttributes(attrs, namespace: ns)
-            // Foster parenting (§13.2.6.5): when the current node is a table
-            // section, the foreign element is misnested in a table and is
-            // inserted before the table instead of inside it.
-            if let top = openElements.last, isTableSection(top) {
-                fosterParent(.element(el), before: top)
-            } else {
-                appendChildToCurrent(.element(el))
-            }
-            // A self-closing foreign element (§13.2.6.5's "if the token has
-            // its self-closing flag set"): pop it immediately so it does not
-            // establish foreign content for subsequent siblings.
-            if selfClosing {
-                // The element was just appended; pop it from the stack if it
-                // was pushed. It was not pushed here, so nothing to pop.
-            } else {
-                openElements.append(el)
-            }
+        if processInBodyTableTemplateForeignTag(name, attrs, selfClosing: selfClosing) {
             return
         }
         insertStartTagInBody(name, attrs)
