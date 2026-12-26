@@ -253,7 +253,9 @@ extension TreeBuilder {
                     effectiveText = String(effectiveText.dropFirst())
                 }
             }
-            insertText(effectiveText)
+            if !effectiveText.isEmpty {
+                insertText(effectiveText)
+            }
         case .endTag(let name):
             if let top = openElements.last, top.localName == name {
                 openElements.removeLast()
