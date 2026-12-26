@@ -286,7 +286,12 @@ extension TreeBuilder {
     mutating func processInBodyHeadingOrBodyTag(_ name: String, _ attrs: [Attribute]) -> Bool {
         if isHeading(name) {
             if hasPInButtonScope() {
-                generateImpliedEndTags()
+                // "Close a p element" (§13.2.6.2): generate implied end tags
+                // EXCEPT for p elements, then pop until a p element has been
+                // popped. The "except for p" keeps the open p element on the
+                // stack so popUntilP pops exactly it (not through it to an
+                // outer p).
+                generateImpliedEndTags(except: "p")
                 _ = popUntilP()
             }
             if case .element(let current) = currentNode, isHeading(current.localName) {
