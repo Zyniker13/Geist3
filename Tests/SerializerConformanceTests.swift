@@ -7,6 +7,7 @@ struct SerializerConformanceTests {
     @Test func everyCaseIsListedOrPasses() throws {
         let expected = Harness.expectedFailures()
         var unlistedFailures: [String] = []
+        var newlyPassing: [String] = []
         var matched = 0
         var total = 0
         for url in Self.testFiles {
@@ -20,18 +21,38 @@ struct SerializerConformanceTests {
                 // The expected is a list of pieces that concatenate to the
                 // full output (the html5lib format splits long outputs).
                 let expectedString = c.expected.joined()
+                let key = "serializer/\(url.lastPathComponent): \(c.description): serializer mismatch (M5)"
                 if actual == expectedString {
                     matched += 1
-                } else {
-                    let key = "serializer/\(url.lastPathComponent): \(c.description): serializer mismatch (M5)"
-                    if !expected.contains(key) {
-                        unlistedFailures.append(key)
+                    if expected.contains(key) {
+                        // A listed case that passes: the list is stale.
+                        newlyPassing.append(key)
+                    }
+                } else if !expected.contains(key) {
+                    unlistedFailures.append(key)
+                }
+            }
+        }
+        print("serializer: \(matched) matched of \(total), \(expected.count) listed")
+        if ProcessInfo.processInfo.environment["DUMPFAILS"] != nil {
+            // Dump every actually-failing key (listed or not) so the list can
+            // be regenerated from the real results.
+            for url in Self.testFiles {
+                let cases = try Harness.parseSerializerTest(url)
+                for c in cases {
+                    let tokens = Self.convert(c.input)
+                    let options = Self.options(from: c)
+                    let serializer = Serializer(options: options)
+                    let actual = serializer.serialize(tokens)
+                    let expectedString = c.expected.joined()
+                    if actual != expectedString {
+                        print("FAILKEY: serializer/\(url.lastPathComponent): \(c.description): serializer mismatch (M5)")
                     }
                 }
             }
         }
-        print("serializer: \(matched) matched of \(total)")
         #expect(unlistedFailures.isEmpty, Comment(rawValue: "unlisted serializer failures: " + unlistedFailures.prefix(5).joined(separator: "; ")))
+        #expect(newlyPassing.isEmpty, Comment(rawValue: "listed serializer cases now passing (remove from expected-failures.txt): " + newlyPassing.prefix(5).joined(separator: "; ")))
     }
 
     /// Convert an html5lib serializer test's token input into SerializerToken

@@ -21,9 +21,19 @@ struct EncodingConformanceTests {
             }
         }
         #expect(unlistedFailures.isEmpty, Comment(rawValue: "unlisted encoding failures: " + unlistedFailures.prefix(5).joined(separator: "; ")))
-        if !newlyPassing.isEmpty {
-            print("encoding cases now passing (remove from expected-failures.txt): \(newlyPassing.count)")
+        if ProcessInfo.processInfo.environment["DUMPFAILS"] != nil {
+            // Dump every actually-failing key (listed or not) so the list can
+            // be regenerated from the real results.
+            for url in Self.testFiles {
+                let cases = try Harness.parseEncodingTest(url)
+                for (i, c) in cases.enumerated() {
+                    if !resolves(c, expectedDefault: "Windows-1252") {
+                        print("FAILKEY: encoding/\(url.lastPathComponent): case \(i + 1): encoding not implemented (M1)")
+                    }
+                }
+            }
         }
+        #expect(newlyPassing.isEmpty, Comment(rawValue: "listed encoding cases now passing (remove from expected-failures.txt): " + newlyPassing.prefix(5).joined(separator: "; ")))
     }
 
     /// Whether the sniffer resolves this case to the expected encoding.
