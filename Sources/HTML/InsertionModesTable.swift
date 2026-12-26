@@ -77,12 +77,24 @@ extension TreeBuilder {
             }
             resetInsertionModeAppropriately()
         case .character(let text):
-            // Anything else in the table: reconsume in in-body.
+            // "Anything else" in the in-table mode (§13.2.6.4.7): parse
+            // error, enable foster parenting, process the token using the
+            // in-body rules, then disable foster parenting. The character
+            // token is foster parented when it is misnested in a table.
+            recordTreeError("unexpected-character-in-table")
+            fosterParentingEnabled = true
             insertionMode = .inBody
             processInBody(token)
+            fosterParentingEnabled = false
         default:
+            // "Anything else" in the in-table mode (§13.2.6.4.7): parse
+            // error, enable foster parenting, process the token using the
+            // in-body rules, then disable foster parenting.
+            recordTreeError("unexpected-token-in-table")
+            fosterParentingEnabled = true
             insertionMode = .inBody
             processInBody(token)
+            fosterParentingEnabled = false
         }
     }
 

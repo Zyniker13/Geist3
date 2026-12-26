@@ -46,6 +46,9 @@ struct TreeBuilder {
     /// character token, sets it to false; the in-body frameset and form start
     /// tags ignore the token when it is false.
     var framesetOk: Bool = true
+    /// Whether foster parenting is enabled (§13.2.6.4.7's "anything else" in
+    /// the in-table mode enables it while the token is processed in body).
+    var fosterParentingEnabled: Bool = false
     /// The parser's fragment context element (§13.4): when non-null, the
     /// parser is parsing an HTML fragment in the context of this element,
     /// and the "reset the insertion mode appropriately" steps and the

@@ -388,7 +388,14 @@ extension TreeBuilder {
         }
         let el = Element(namespace: .html, localName: name)
         el.attributes = attrs
-        appendChildToCurrent(.element(el))
+        // Foster parenting (§13.2.6.5): when enabled and the current node is
+        // a table, tbody, tfoot, thead, or tr, the element is inserted before
+        // the table (or into its parent) instead of inside it.
+        if fosterParentingEnabled, let top = openElements.last, isTableSection(top) {
+            fosterParent(.element(el), before: top)
+        } else {
+            appendChildToCurrent(.element(el))
+        }
         // Void elements (§13.2.6.2's "void elements") are inserted but
         // never pushed onto the stack of open elements.
         if !isVoid(name) {
