@@ -47,6 +47,29 @@ The plaintext element's interaction with the surrounding tree and the
 frameset-in-body rules. Files: plain-text-unsafe.dat (26), tests7.dat (18),
 and cases across tests1, tests6.
 
+The plain-text-unsafe.dat cases (27) are a NUL-handling divergence: html5lib's
+tree-construction expectations drop the NUL character token entirely (no text
+node), while this parser is spec-correct and emits a U+FFFD (or keeps the NUL)
+text node, per §13.2.5.5's "unexpected-null-character ... emit a U+FFFD
+REPLACEMENT CHARACTER character token". The tokenizer matches html5lib (it
+keeps the NUL byte and reports the error); the difference is in how the
+tree-construction harness compares the resulting text node. Fixing this means
+matching html5lib's tree-construction NUL behavior, which contradicts the
+spec, so it is left as a documented divergence.
+
+### CDATA in foreign content (§13.2.5.10, §13.2.5.69)
+
+`<![CDATA[...]]>` inside SVG or MathML is a CDATA section whose content is
+text, but this parser's tokenizer emits it as a bogus comment. The spec's
+markup-declaration-open state switches to the CDATA section state only when
+"the adjusted current node's parser namespace is not the HTML namespace" —
+a tree-construction fact the tokenizer does not have, because this parser
+tokenizes the whole input before building the tree (§13.2.6 runs them as two
+passes). Fixing it needs the tokenizer and tree builder interleaved (or the
+tree builder pushing the current foreign namespace into the tokenizer), which
+is an architectural change. Files: tests21.dat (3 cases: 10, 15, 16) and a
+few template.dat cases.
+
 ### DOCTYPE and misc edge cases (§13.2.6.4.1–§13.2.6.4.3)
 
 The doctype01.dat cases (22) and the granular tail across tests1 (40),
