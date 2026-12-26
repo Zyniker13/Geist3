@@ -117,19 +117,14 @@ struct TreeConstructionConformanceTests {
         case .document(let doc):
             for child in doc.children { renderNode(child, depth: 0, into: &lines) }
         case .documentType(let dt):
-            // The html5lib tree format prints the doctype's public and
-            // system identifiers when present: "<!DOCTYPE name>",
-            // "<!DOCTYPE name "public">", or "<!DOCTYPE name "public"
-            // "system">" (empty strings are printed as "" when the
-            // identifier is present but empty).
+            // The html5lib tree format prints the doctype's identifiers: when
+            // the doctype has any identifier (public or system present, even
+            // as an empty string), both are printed with "" for the missing
+            // one; when it has none, only the name is printed.
             var dtLine = "\(indent)<!DOCTYPE \(dt.name)"
-            if let pub = dt.publicID {
-                dtLine += " \"\(pub)\""
-                if let sys = dt.systemID {
-                    dtLine += " \"\(sys)\""
-                }
-            } else if let sys = dt.systemID {
-                dtLine += " \"\" \"\(sys)\""
+            if dt.publicID != nil || dt.systemID != nil {
+                dtLine += " \"\(dt.publicID ?? "")\""
+                dtLine += " \"\(dt.systemID ?? "")\""
             }
             dtLine += ">"
             lines.append(dtLine)
