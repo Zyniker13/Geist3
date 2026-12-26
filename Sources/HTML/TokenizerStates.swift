@@ -1065,7 +1065,12 @@ extension Tokenizer {
         piData = ""
         scriptTempBuffer = ""
         state = .processingInstructionData
-        // The terminating character is reconsumed in the data state.
+        // The terminating character: whitespace ends the target and is
+        // consumed (the data state starts at the next character); "?" and
+        // ">" are reconsumed in the data state.
+        if c == " " || c == "\t" || c == "\n" || c == "\u{0C}" {
+            return
+        }
         stream.reconsume()
         stepProcessingInstructionData(c)
     }
