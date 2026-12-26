@@ -264,7 +264,15 @@ extension TreeBuilder {
         if (name == "textarea" || name == "title"), currentForeignNamespace() == nil {
             let el = Element(namespace: .html, localName: name)
             el.attributes = attrs
-            appendChildToCurrent(.element(el))
+            // Foster parenting (§13.2.6.5): when enabled and the current node
+            // is a table section, the element is foster parented (the in-table
+            // anything-else enables foster parenting while processing the
+            // token in body).
+            if fosterParentingEnabled, let top = openElements.last, isTableSection(top) {
+                fosterParent(.element(el), before: top)
+            } else {
+                appendChildToCurrent(.element(el))
+            }
             openElements.append(el)
             previousModeBeforeText = .inBody
             insertionMode = .text
