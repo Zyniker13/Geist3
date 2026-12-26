@@ -217,12 +217,14 @@ extension Tokenizer {
         if hadSemicolon { stream.consume() }
         if digits == 0 {
             // Numeric reference with no digits: absence-of-digits parse
-            // error; emit the "&#" (the "&" was consumed by the data state
-            // without being emitted) and the optional "x" as text.
+            // error; emit the "&#", the optional "x", and the optional ";"
+            // as text (the ";" was already consumed above, so it is
+            // re-emitted here when present — §13.2.5.38's "anything else").
             recordError("absence-of-digits-in-numeric-character-reference")
             currentText.append("&")
             currentText.append("#")
             if hex { currentText.append(hexChar) }
+            if hadSemicolon { currentText.append(";") }
             state = .data
             return
         }
