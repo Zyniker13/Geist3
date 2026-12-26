@@ -242,7 +242,18 @@ extension TreeBuilder {
     mutating func processText(_ token: Token) {
         switch token {
         case .character(let text):
-            insertText(text)
+            // Newline snapping: when a <textarea> was just inserted, the next
+            // character token's leading U+000A is ignored (the same authoring
+            // convenience as pre/listing; the html5lib tree-construction
+            // expectations drop it).
+            var effectiveText = text
+            if snapLeadingNewline {
+                snapLeadingNewline = false
+                if effectiveText.first == "\n" {
+                    effectiveText = String(effectiveText.dropFirst())
+                }
+            }
+            insertText(effectiveText)
         case .endTag(let name):
             if let top = openElements.last, top.localName == name {
                 openElements.removeLast()

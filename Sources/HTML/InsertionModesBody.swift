@@ -287,6 +287,7 @@ extension TreeBuilder {
             openElements.append(el)
             previousModeBeforeText = .inBody
             insertionMode = .text
+            if name == "textarea" { snapLeadingNewline = true }
             return
         }
         // "Any other start tag" that is a formatting element (§13.2.6.4.5):
