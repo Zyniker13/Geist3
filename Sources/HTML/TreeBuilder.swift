@@ -49,6 +49,11 @@ struct TreeBuilder {
     /// Whether foster parenting is enabled (§13.2.6.4.7's "anything else" in
     /// the in-table mode enables it while the token is processed in body).
     var fosterParentingEnabled: Bool = false
+    /// Set when a `<pre>` or `<listing>` element has just been inserted and
+    /// the next character token's leading U+000A should be ignored (§13.2.6.4.5's
+    /// "newlines at the start of pre blocks are ignored as an authoring
+    /// convenience").
+    var snapLeadingNewline = false
     /// The parser's fragment context element (§13.4): when non-null, the
     /// parser is parsing an HTML fragment in the context of this element,
     /// and the "reset the insertion mode appropriately" steps and the

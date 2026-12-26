@@ -214,9 +214,11 @@ extension TreeBuilder {
             el.attributes = attrs
             fosterParent(.element(el), before: top)
             if !isVoid(name) { openElements.append(el) }
+            if name == "pre" || name == "listing" { snapLeadingNewline = true }
             return true
         }
         insertHTMLElement(name, attrs)
+        if name == "pre" || name == "listing" { snapLeadingNewline = true }
         return true
     }
 

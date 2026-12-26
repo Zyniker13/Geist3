@@ -32,15 +32,26 @@ extension TreeBuilder {
                              || $0 == "\r" || $0 == " " }) {
             framesetOk = false
         }
+        // Newline snapping (§13.2.6.4.5's pre/listing rule): when a <pre> or
+        // <listing> was just inserted, the next character token's leading
+        // U+000A is ignored ("newlines at the start of pre blocks are ignored
+        // as an authoring convenience").
+        var effectiveText = text
+        if snapLeadingNewline {
+            snapLeadingNewline = false
+            if effectiveText.first == "\n" {
+                effectiveText = String(effectiveText.dropFirst())
+            }
+        }
         // Foster parenting (§13.2.6.5) applies to non-whitespace character
         // tokens misnested in a table; whitespace-only text stays in the
         // table (§13.2.6.4.7's whitespace character tokens).
         if let top = openElements.last, isTableSection(top),
-           !text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}" || $0 == "\r" || $0 == " " }) {
-            fosterParent(.text(Text(text)), before: top)
+           !effectiveText.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}" || $0 == "\r" || $0 == " " }) {
+            fosterParent(.text(Text(effectiveText)), before: top)
             return
         }
-        insertText(text)
+        insertText(effectiveText)
     }
 
     /// Whether an element is a table section that triggers foster parenting
@@ -297,6 +308,11 @@ extension TreeBuilder {
             return
         }
         insertStartTagInBody(name, attrs)
+        // Newline snapping (§13.2.6.4.5): a <pre> or <listing> start tag is
+        // followed by ignoring a leading U+000A character token.
+        if name == "pre" || name == "listing" {
+            snapLeadingNewline = true
+        }
     }
 
     /// Whether a start tag closes an open p element (§13.2.6.4.5's
