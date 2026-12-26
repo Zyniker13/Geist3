@@ -207,13 +207,10 @@ extension Tokenizer {
             }
         default:
             recordError("unexpected-solidus-in-tag")
-            // Not a self-closing tag: the character was already consumed,
-            // so start a new attribute name with it here.
+            // "Anything else" (§13.2.5.9): a parse error; reconsume the
+            // current input character in the before attribute name state.
             state = .beforeAttributeName
-            var name = ""
-            appendReplacingNUL(c, to: &name)
-            currentAttribute = Attribute(name: name.lowercased(), value: "")
-            state = .attributeName
+            stream.reconsume()
         }
     }
 
