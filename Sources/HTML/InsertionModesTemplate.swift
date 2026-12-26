@@ -128,7 +128,12 @@ extension TreeBuilder {
         for element in openElements.reversed() {
             if element.localName == name { return true }
             if tableScope {
-                if isSpecial(element) || element.localName == "html" || element.localName == "table" {
+                // The table scope's boundaries (§13.2.5.12's "has an element
+                // in table scope"): html, table, and template in the HTML
+                // namespace — only those three, not every special element.
+                if element.namespace == .html
+                    && (element.localName == "html" || element.localName == "table"
+                        || element.localName == "template") {
                     return false
                 }
             } else {

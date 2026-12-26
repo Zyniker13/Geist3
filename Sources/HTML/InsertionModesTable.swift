@@ -61,9 +61,21 @@ extension TreeBuilder {
             insertHTMLElement(n, attrs)
             insertionMode = .inColumnGroup
         case .endTag(let n) where n == "table":
-            // Pop to the table and switch to in-body.
-            popUntil("table")
-            insertionMode = .inBody
+            // "An end tag whose tag name is table" in the in-table mode
+            // (§13.2.6.4.7): if the stack of open elements does not have a
+            // table element in table scope, this is a parse error; ignore the
+            // token (the insertion mode stays in table). Otherwise, pop until
+            // a table element has been popped and reset the insertion mode
+            // appropriately.
+            if !hasInScope("table", tableScope: true) {
+                recordTreeError("unexpected-table-end-tag-in-table")
+                return
+            }
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == "table" { break }
+            }
+            resetInsertionModeAppropriately()
         case .character(let text):
             // Anything else in the table: reconsume in in-body.
             insertionMode = .inBody
