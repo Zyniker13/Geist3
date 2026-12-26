@@ -185,10 +185,15 @@ enum EncodingSniffer {
         var seenNames: Set<String> = []
 
         while position < limit {
-            // Skip whitespace and slashes between attributes.
+            // Skip whitespace, slashes, and stray quotes between attributes
+            // (a quote where an attribute name is expected is not a valid
+            // name start; the html5lib prescan skips it and keeps looking for
+            // the charset — §13.2.5.8's attribute name state, as the encoding
+            // prescan models it leniently).
             while position < limit {
                 let c = bytes[position]
-                if c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D || c == 0x20 || c == 0x2F {
+                if c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D || c == 0x20 || c == 0x2F
+                    || c == 0x22 || c == 0x27 {
                     position += 1
                 } else { break }
             }
