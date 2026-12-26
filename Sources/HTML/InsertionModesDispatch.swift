@@ -272,7 +272,16 @@ extension TreeBuilder {
                 openElements.removeLast()
             }
         case .startTag(let n, let attrs, _) where n == "noframes":
+            // "A start tag whose tag name is noframes" in the in-frameset
+            // mode (§13.2.6.4.18): process the token using the in-head rules,
+            // but the text mode it switches to must return to in-frameset
+            // (not in-head) when the noframes content ends, so the frameset
+            // stays the current node and a following </frameset> pops it.
+            previousModeBeforeText = .inFrameset
             processInHead(token)
+            if case .text = insertionMode {
+                previousModeBeforeText = .inFrameset
+            }
         default:
             // "Anything else" (§13.2.6.4.18): a parse error; ignore the token.
             recordTreeError("unexpected-token-in-frameset")
