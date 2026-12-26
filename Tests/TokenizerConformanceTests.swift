@@ -109,8 +109,10 @@ struct TokenizerConformanceTests {
             case .startTag(let name, let attrs, let selfClosing):
                 var out = ["StartTag", name]
                 // The test data always includes the attributes dict, even
-                // when empty ({}), and a self-closing flag when true.
-                let parts = attrs.map { "\"\($0.name)\": \"\($0.value)\"" }
+                // when empty ({}), and a self-closing flag when true. The
+                // attributes render sorted by name, matching the expected
+                // side's rendering of the test data's attribute dict.
+                let parts = attrs.sorted { $0.name < $1.name }.map { "\"\($0.name)\": \"\($0.value)\"" }
                 out.append("{" + parts.joined(separator: ", ") + "}")
                 if selfClosing {
                     out.append("True")
