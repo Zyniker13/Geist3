@@ -290,6 +290,21 @@ extension TreeBuilder {
             if name == "textarea" { snapLeadingNewline = true }
             return
         }
+        // "A start tag whose tag name is nobr" (§13.2.6.4.5): reconstruct the
+        // active formatting elements; if the stack has a nobr element in scope,
+        // this is a parse error — run the adoption agency algorithm for the
+        // token, then reconstruct the active formatting elements again. Then
+        // insert the element and track it.
+        if name == "nobr" {
+            reconstructActiveFormattingElements()
+            if hasInScope("nobr") {
+                recordTreeError("unexpected-start-tag-implies-end-tag")
+                adoptionAgencyAlgorithm("nobr")
+                reconstructActiveFormattingElements()
+            }
+            insertFormattingElement("nobr", attrs)
+            return
+        }
         // "Any other start tag" that is a formatting element (§13.2.6.4.5):
         // reconstruct the active formatting elements, insert, and track it.
         if isFormattingElement(name) {
