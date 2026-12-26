@@ -114,8 +114,11 @@ enum EncodingSniffer {
                     }
                 }
             }
-            // Other tags: "<" optionally "/" then a letter: skip to the
-            // next whitespace or ">".
+            // Other tags: "<" optionally "/" then a letter: skip the whole
+            // tag, honoring quoted attribute values (an unclosed quote
+            // swallows the rest, so a "<meta" inside a quoted attribute value
+            // is not a real meta tag — §13.2.5.8's attribute value states, as
+            // the encoding prescan models them).
             if b == 0x3C && position + 1 < limit {
                 var k = position + 1
                 if bytes[k] == 0x2F { k += 1 }
@@ -123,15 +126,34 @@ enum EncodingSniffer {
                     let c = bytes[k]
                     if (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) {
                         position = k + 1
+                        var quote: UInt8? = nil
+                        var sawTagEnd = false
                         while position < limit {
                             let c = bytes[position]
-                            if c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D
-                                || c == 0x20 || c == 0x3E {
+                            if let q = quote {
+                                // Inside a quoted attribute value: skip to the
+                                // closing quote (an unclosed quote runs to the
+                                // end of the scanned region).
+                                if c == q { quote = nil }
                                 position += 1
+                                continue
+                            }
+                            if c == 0x22 || c == 0x27 {
+                                quote = c
+                                position += 1
+                                continue
+                            }
+                            if c == 0x3E {
+                                // The tag's ">": the tag ends here.
+                                position += 1
+                                sawTagEnd = true
                                 break
                             }
                             position += 1
                         }
+                        // An unclosed quote (no sawTagEnd) consumed the rest
+                        // of the scanned region; the loop ends.
+                        if !sawTagEnd && quote != nil { continue }
                         continue
                     }
                 }

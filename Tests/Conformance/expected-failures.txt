@@ -3,9 +3,6 @@
 # this list only ever shrinks. Regenerated from the real results (M10).
 encoding/tests1.dat: case 27: encoding not implemented (M1)
 encoding/tests1.dat: case 28: encoding not implemented (M1)
-encoding/tests1.dat: case 34: encoding not implemented (M1)
-encoding/tests1.dat: case 35: encoding not implemented (M1)
-encoding/tests1.dat: case 36: encoding not implemented (M1)
 encoding/tests1.dat: case 48: encoding not implemented (M1)
 encoding/tests1.dat: case 49: encoding not implemented (M1)
 encoding/tests1.dat: case 50: encoding not implemented (M1)
