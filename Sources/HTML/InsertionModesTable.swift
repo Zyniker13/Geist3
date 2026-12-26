@@ -1,0 +1,198 @@
+// the table insertion modes (§13.2.6.4.7–§13.2.6.4.10), split from InsertionModes.swift (M10 step 2). No behavior change.
+
+import Foundation
+
+extension TreeBuilder {
+    // MARK: - Table insertion modes (§13.2.6.4.7–§13.2.6.4.10)
+
+    /// The in-table insertion mode (§13.2.6.4.7, the parts that apply).
+    mutating func processInTable(_ token: Token) {
+        switch token {
+        case .startTag(let n, let attrs, _) where n == "form":
+            // "A start tag whose tag name is form" in the in-table mode
+            // (§13.2.6.4.7): parse error. If the form element pointer is not
+            // null and the parser is not parsing template contents, ignore the
+            // token. Otherwise, insert an HTML element for the token and set
+            // the form element pointer to it.
+            recordTreeError("unexpected-form-in-table")
+            if formElementPointer != nil, templateInsertionModes.isEmpty {
+                return
+            }
+            let el = Element(namespace: .html, localName: "form")
+            el.attributes = attrs
+            appendChildToCurrent(.element(el))
+            openElements.append(el)
+            formElementPointer = el
+        case .startTag(let n, _, _) where n == "table":
+            // "A start tag whose tag name is table" in the in-table mode
+            // (§13.2.6.4.7): parse error. If the stack of open elements does
+            // not have a table element in table scope, ignore the token.
+            // Otherwise, pop until a table element has been popped, reset the
+            // insertion mode appropriately, and reconsume.
+            recordTreeError("unexpected-table-start-tag-in-table")
+            if !hasInScope("table", tableScope: true) {
+                return
+            }
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == "table" { break }
+            }
+            resetInsertionModeAppropriately()
+            process(token)
+        case .startTag(let n, let attrs, _) where n == "tbody" || n == "tfoot" || n == "thead":
+            insertHTMLElement(n, attrs)
+            insertionMode = .inTableBody
+        case .startTag(let n, let attrs, _) where n == "tr":
+            insertHTMLElement("tbody", [])
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            insertHTMLElement("tbody", [])
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .startTag(let n, let attrs, _) where n == "caption":
+            // "A start tag whose tag name is caption" (§13.2.6.4.7): insert
+            // the caption element and switch to the in-caption mode.
+            insertHTMLElement(n, attrs)
+            insertionMode = .inCaption
+        case .startTag(let n, let attrs, _) where n == "colgroup":
+            // "A start tag whose tag name is colgroup" (§13.2.6.4.7): insert
+            // the colgroup element and switch to the in-column-group mode.
+            insertHTMLElement(n, attrs)
+            insertionMode = .inColumnGroup
+        case .endTag(let n) where n == "table":
+            // Pop to the table and switch to in-body.
+            popUntil("table")
+            insertionMode = .inBody
+        case .character(let text):
+            // Anything else in the table: reconsume in in-body.
+            insertionMode = .inBody
+            processInBody(token)
+        default:
+            insertionMode = .inBody
+            processInBody(token)
+        }
+    }
+
+    /// The in-table-body insertion mode (§13.2.6.4.8, the parts that apply).
+    mutating func processInTableBody(_ token: Token) {
+        switch token {
+        case .startTag(let n, let attrs, _) where n == "tr":
+            insertHTMLElement(n, attrs)
+            insertionMode = .inRow
+        case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            insertHTMLElement("tr", [])
+            insertionMode = .inRow
+            processInRow(token)
+        case .endTag(let n) where n == "tbody" || n == "tfoot" || n == "thead":
+            popUntil(n)
+            insertionMode = .inTable
+        case .character(let text):
+            insertionMode = .inTable
+            processInTable(token)
+        default:
+            insertionMode = .inTable
+            processInTable(token)
+        }
+    }
+
+    /// The in-row insertion mode (§13.2.6.4.9, the parts that apply).
+    mutating func processInRow(_ token: Token) {
+        switch token {
+        case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            insertHTMLElement(n, attrs)
+            insertionMode = .inCell
+        case .endTag(let n) where n == "tr":
+            popUntil("tr")
+            insertionMode = .inTableBody
+        case .character(let text):
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        default:
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        }
+    }
+
+    /// The in-cell insertion mode (§13.2.6.4.10, the parts that apply).
+    mutating func processInCell(_ token: Token) {
+        switch token {
+        case .endTag(let n) where n == "td" || n == "th":
+            // "An end tag whose tag name is one of td, th" (§13.2.6.4.10): if
+            // the stack does not have an element in table scope with this tag
+            // name, parse error and ignore. Otherwise, generate implied end
+            // tags; if the current node is not an HTML element with this tag
+            // name, parse error; pop until an HTML element with this tag name
+            // has been popped; clear the list of active formatting elements up
+            // to the last marker; switch to in-row.
+            if !hasInScope(n, tableScope: true) {
+                recordTreeError("unexpected-end-tag-in-cell")
+                return
+            }
+            generateImpliedEndTags()
+            if case .element(let current) = currentNode,
+               current.namespace == .html, current.localName == n {
+                // ok
+            } else {
+                recordTreeError("unexpected-end-tag-in-cell")
+            }
+            while let top = openElements.last {
+                openElements.removeLast()
+                if top.localName == n { break }
+            }
+            clearActiveFormattingElementsToLastMarker()
+            insertionMode = .inRow
+        case .startTag(let n, _, _)
+            where n == "caption" || n == "col" || n == "colgroup"
+            || n == "tbody" || n == "td" || n == "tfoot" || n == "th"
+            || n == "thead" || n == "tr":
+            // "A start tag whose tag name is one of caption, col, colgroup,
+            // tbody, td, tfoot, th, thead, tr" (§13.2.6.4.10): close the cell
+            // and reprocess the token.
+            closeCell()
+            process(token)
+        case .endTag(let n)
+            where n == "body" || n == "caption" || n == "col" || n == "colgroup"
+            || n == "html":
+            recordTreeError("unexpected-end-tag-in-cell")
+            // Ignore the token.
+        case .endTag(let n)
+            where n == "table" || n == "tbody" || n == "tfoot"
+            || n == "thead" || n == "tr":
+            // If the stack does not have an element in table scope with this
+            // tag name, parse error and ignore. Otherwise, close the cell and
+            // reprocess the token.
+            if hasInScope(n, tableScope: true) {
+                closeCell()
+                process(token)
+            } else {
+                recordTreeError("unexpected-end-tag-in-cell")
+            }
+        default:
+            // "Anything else" (§13.2.6.4.10): process the token using the
+            // rules for the in-body insertion mode.
+            processInBody(token)
+        }
+    }
+
+    /// Close the cell (§13.2.6.4.10's "close the cell"): generate implied end
+    /// tags; if the current node is not a td or th element, parse error; pop
+    /// until a td or th element has been popped; clear the list of active
+    /// formatting elements up to the last marker; switch to the in-row mode.
+    mutating func closeCell() {
+        generateImpliedEndTags()
+        if case .element(let current) = currentNode,
+           current.localName == "td" || current.localName == "th" {
+            // ok
+        } else {
+            recordTreeError("unexpected-close-cell")
+        }
+        while let top = openElements.last {
+            openElements.removeLast()
+            if top.localName == "td" || top.localName == "th" { break }
+        }
+        clearActiveFormattingElementsToLastMarker()
+        insertionMode = .inRow
+    }
+
+}
