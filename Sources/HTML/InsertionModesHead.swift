@@ -60,6 +60,20 @@ extension TreeBuilder {
         switch token {
         case .comment(let data):
             insertElementComment(data)
+        case .character(let text):
+            // "A character token that is one of U+0009, U+000A, U+000C,
+            // U+000D, or U+0020" in the before-head mode (§13.2.6.4.3):
+            // ignore the token. Non-whitespace characters fall to "anything
+            // else", which creates the head and reconsumes.
+            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                                 || $0 == "\r" || $0 == " " }) {
+                return
+            }
+            let head = Element(namespace: .html, localName: "head")
+            appendChildToCurrent(.element(head))
+            openElements.append(head)
+            insertionMode = .inHead
+            processInHead(token)
         case .endTag:
             // "Any other end tag" in the before-head mode (§13.2.6.4.3): a
             // parse error; ignore the token (do not create the head).
