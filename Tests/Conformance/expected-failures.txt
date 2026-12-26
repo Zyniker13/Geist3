@@ -25,8 +25,6 @@ serializer/optionaltags.test: tfoot end-tag followed by tbody start-tag: seriali
 serializer/optionaltags.test: th end-tag followed by td start-tag: serializer mismatch (M5)
 serializer/optionaltags.test: th end-tag followed by th start-tag: serializer mismatch (M5)
 serializer/optionaltags.test: tr end-tag followed by tr start-tag: serializer mismatch (M5)
-tokenizer/domjs.test: CDATA with single bracket ending: tokenizer not implemented (M2)
-tokenizer/domjs.test: CDATA with two brackets ending: tokenizer not implemented (M2)
 tokenizer/domjs.test: lowercase endtags: tokenizer not implemented (M2)
 tokenizer/test1.test: Comment, Central dash no space: tokenizer not implemented (M2)
 tokenizer/test3.test: <? \u0000: tokenizer not implemented (M2)

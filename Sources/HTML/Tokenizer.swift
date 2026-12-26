@@ -251,8 +251,17 @@ struct Tokenizer {
             emitDoctype(name: doctypeName, publicIdentifier: doctypePublic,
                         systemIdentifier: doctypeSystem, correct: false)
         case .cdataSection, .cdataSectionBracket, .cdataSectionEnd:
-            // An unclosed CDATA section: eof-in-cdata parse error.
+            // An unclosed CDATA section: eof-in-cdata parse error. The
+            // brackets already consumed by the bracket and end states are
+            // emitted as text (html5lib's behavior; the spec is silent on
+            // the EOF of these two states).
             recordError("eof-in-cdata")
+            if case .cdataSectionBracket = state {
+                currentText.append("]")
+            } else if case .cdataSectionEnd = state {
+                currentText.append("]]")
+            }
+            flushText()
         case .processingInstructionOpen, .processingInstructionTarget,
              .processingInstructionData, .processingInstructionQuestionable:
             // An unclosed processing instruction: eof-in-processing-instruction
