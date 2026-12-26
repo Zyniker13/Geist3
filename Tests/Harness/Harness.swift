@@ -42,13 +42,57 @@ public enum Harness {
         }
         return try tests.map { t in
             var c = TokenizerCase(description: t["description"] as? String ?? "",
-                                  input: t["input"] as? String ?? "",
+                                  input: unescapeUnicode(t["input"] as? String ?? ""),
                                   output: [], errors: nil, initialStates: nil)
-            if let out = t["output"] as? [[Any?]] { c.output = out }
+            if let out = t["output"] as? [[Any?]] { c.output = out.map { $0.map(unescapeUnicodeValue) } }
             if let errs = t["errors"] as? [[String: Any]] { c.errors = errs }
             if let states = t["initialStates"] as? [String] { c.initialStates = states }
             return c
         }
+    }
+
+    /// The domjs.test file writes NUL and U+FFFD as literal backslash-u escapes
+    /// (\\u0000, \\uFFFD) that JSON does not decode because they are
+    /// double-escaped in the file. The html5lib runner interprets them, so the
+    /// harness does too: replace a literal backslash-u-XXXX with the code point
+    /// it names. Other files use real characters and are unaffected.
+    static func unescapeUnicode(_ s: String) -> String {
+        var result = ""
+        var iterator = s.makeIterator()
+        var pending: Character? = nil
+        while let c = pending ?? iterator.next() {
+            pending = nil
+            if c == "\\", let next = iterator.next() {
+                if next == "u" {
+                    // Read up to 4 hex digits.
+                    var hex = ""
+                    while hex.count < 4, let h = iterator.next(), h.isHexDigit {
+                        hex.append(h)
+                    }
+                    if hex.count == 4, let scalarValue = UInt32(hex, radix: 16),
+                       let scalar = UnicodeScalar(scalarValue) {
+                        result.append(Character(scalar))
+                        continue
+                    }
+                    // Not a valid escape: emit the backslash and what we read.
+                    result.append("\\")
+                    result.append("u")
+                    result.append(hex)
+                    continue
+                }
+                result.append("\\")
+                result.append(next)
+                continue
+            }
+            result.append(c)
+        }
+        return result
+    }
+
+    /// Unescape a value that may be a string (the input and expected fields).
+    static func unescapeUnicodeValue(_ value: Any?) -> Any? {
+        if let s = value as? String { return unescapeUnicode(s) }
+        return value
     }
 
     /// A tree-construction .dat test.
