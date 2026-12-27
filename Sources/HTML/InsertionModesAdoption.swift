@@ -237,8 +237,18 @@ extension TreeBuilder {
                     node.children = []
                 }
                 // The "Keep" case (§13.2.6.4.5's inner loop): if lastNode is
-                // non-null, append lastNode to node, then set lastNode to node.
+                // non-null, append lastNode to node (the clone), then set
+                // lastNode to node. This chains the wrapped content through
+                // each cloned node.
                 if let ln = lastNode {
+                    // Detach lastNode from its current parent.
+                    if let lnParent = ln.parent, case .element(let p) = lnParent {
+                        if let idx = p.children.firstIndex(where: {
+                            if case .element(let e) = $0 { return e === ln } else { return false }
+                        }) {
+                            p.children.remove(at: idx)
+                        }
+                    }
                     ln.parent = .element(clone)
                     clone.children.append(.element(ln))
                 }

@@ -25,13 +25,15 @@ extension TreeBuilder {
     /// content is misnested (§13.2.6.5's "the appropriate place for
     /// inserting a node").
     mutating func insertTextInBody(_ text: String) {
-        // A character token that is not one of U+0009, U+000A, U+000C,
-        // U+000D, or U+0020 sets the frameset-ok flag to "not ok"
-        // (§13.2.6.4.5's character token rule).
+        // §13.2.6.4.5's character token rules: both the whitespace and the
+        // "any other" cases reconstruct the active formatting elements before
+        // inserting the character. A U+0000 NULL is a parse error and is
+        // ignored (but the tokenizer already replaces those in most contexts).
         if !text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
                              || $0 == "\r" || $0 == " " }) {
             framesetOk = false
         }
+        reconstructActiveFormattingElements()
         // Foreign content (§13.2.6.5): "A character token that is U+0000 NULL:
         // parse error. Insert a U+FFFD REPLACEMENT CHARACTER character." When
         // the current node is in the SVG or MathML namespace, a NUL in the
