@@ -98,17 +98,43 @@ extension TreeBuilder {
     mutating func processInColumnGroup(_ token: Token) {
         switch token {
         case .character(let text):
-            // "A character token" in the in-column-group mode (§13.2.6.4.15):
-            // parse error, and foster parent the text. The colgroup's parent
-            // is the table, so foster parent relative to that.
-            let table = openElements.last(where: { $0.localName == "table" })
-            if let table = table {
-                fosterParent(.text(Text(text)), before: table)
+            // "A character token that is one of [whitespace]" in the in-column-
+            // group mode (§13.2.6.4.15): insert the character. Non-whitespace
+            // characters fall to "anything else" (which pops the colgroup and
+            // reconsumes in in-table, where they are foster parented).
+            if text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                                 || $0 == "\r" || $0 == " " }) {
+                insertText(text)
             } else {
-                appendChildToCurrent(.text(Text(text)))
+                // "Anything else": if the current node is not a colgroup
+                // element, parse error, ignore. Otherwise, pop the current
+                // node, switch to in-table, reprocess the token.
+                if case .element(let current) = currentNode, current.localName == "colgroup" {
+                    openElements.removeLast()
+                    insertionMode = .inTable
+                    process(token)
+                } else {
+                    recordTreeError("unexpected-token-in-column-group")
+                }
             }
         case .comment(let data):
+            // "A comment token" in the in-column-group mode (§13.2.6.4.15):
+            // insert a comment.
             insertElementComment(data)
+        case .processingInstruction(let target, let data):
+            // "A processing instruction token" in the in-column-group mode
+            // (§13.2.6.4.15): insert a processing instruction. The Node enum
+            // has no processing-instruction case, so the PI is inserted as a
+            // comment whose data is "?" + target + data + "?".
+            insertElementComment("?\(target)\(data)?")
+        case .doctype:
+            // "A DOCTYPE token" in the in-column-group mode (§13.2.6.4.15):
+            // parse error, ignore the token.
+            recordTreeError("unexpected-doctype-in-column-group")
+        case .startTag(let name, let attrs, _) where name == "html":
+            // "A start tag whose tag name is html" in the in-column-group mode
+            // (§13.2.6.4.15): process the token using the in-body rules.
+            processInBody(token)
         case .startTag(let name, let attrs, _) where name == "col":
             // "A start tag whose tag name is col" (§13.2.6.4.15): insert the
             // col element (a void element, inserted and immediately popped).
@@ -116,19 +142,39 @@ extension TreeBuilder {
             col.attributes = attrs
             col.parent = currentNode
             appendChildToCurrent(.element(col))
+        case .startTag(let name, _, _) where name == "template":
+            // "A start tag whose tag name is template" in the in-column-group
+            // mode (§13.2.6.4.15): process the token using the in-head rules.
+            processInHead(token)
+        case .endTag(let name) where name == "template":
+            // "An end tag whose tag name is template" in the in-column-group
+            // mode (§13.2.6.4.15): process the token using the in-head rules.
+            processInHead(token)
         case .endTag(let name) where name == "colgroup":
-            // "An end tag whose tag name is colgroup" (§13.2.6.4.15): pop the
-            // colgroup element and switch to the in-table mode.
-            popColumnGroup()
-            insertionMode = .inTable
+            // "An end tag whose tag name is colgroup" (§13.2.6.4.15): if the
+            // current node is not a colgroup element, parse error, ignore.
+            // Otherwise, pop the current node and switch to in-table.
+            if case .element(let current) = currentNode, current.localName == "colgroup" {
+                openElements.removeLast()
+                insertionMode = .inTable
+            } else {
+                recordTreeError("unexpected-colgroup-end-tag-in-column-group")
+            }
         case .endTag(let name) where name == "col":
-            break // ignored
+            // "An end tag whose tag name is col" (§13.2.6.4.15): parse error,
+            // ignore the token.
+            recordTreeError("unexpected-col-end-tag-in-column-group")
         default:
-            // "Anything else" (§13.2.6.4.15): pop the colgroup element and
-            // reconsume in the in-table mode.
-            popColumnGroup()
-            insertionMode = .inTable
-            process(token)
+            // "Anything else" (§13.2.6.4.15): if the current node is not a
+            // colgroup element, parse error, ignore. Otherwise, pop the current
+            // node, switch to in-table, reprocess the token.
+            if case .element(let current) = currentNode, current.localName == "colgroup" {
+                openElements.removeLast()
+                insertionMode = .inTable
+                process(token)
+            } else {
+                recordTreeError("unexpected-token-in-column-group")
+            }
         }
     }
 
