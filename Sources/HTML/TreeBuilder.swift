@@ -51,6 +51,10 @@ struct TreeBuilder {
     /// is in quirks mode, so this defaults to true until a non-quirks doctype
     /// is seen.
     var quirksMode: Bool = true
+    /// The head element pointer (§13.2.6.4.6's after-head rules push it onto
+    /// the stack of open elements to process a head-only token, then remove
+    /// it). Set when the head element is created.
+    var headElementPointer: Element? = nil
     /// Whether foster parenting is enabled (§13.2.6.4.7's "anything else" in
     /// the in-table mode enables it while the token is processed in body).
     var fosterParentingEnabled: Bool = false

@@ -77,6 +77,7 @@ extension TreeBuilder {
             }
             let head = Element(namespace: .html, localName: "head")
             appendChildToCurrent(.element(head))
+            headElementPointer = head
             openElements.append(head)
             insertionMode = .inHead
             processInHead(token)
@@ -89,12 +90,14 @@ extension TreeBuilder {
         case .startTag(let n, _, _) where n == "head":
             let head = Element(namespace: .html, localName: "head")
             appendChildToCurrent(.element(head))
+            headElementPointer = head
             openElements.append(head)
             insertionMode = .inHead
         default:
             // Create the head element and reconsume in in-head.
             let head = Element(namespace: .html, localName: "head")
             appendChildToCurrent(.element(head))
+            headElementPointer = head
             openElements.append(head)
             insertionMode = .inHead
             processInHead(token)
@@ -281,6 +284,35 @@ extension TreeBuilder {
             // "Any other end tag" in the after-head mode (§13.2.6.4.5): a
             // parse error; ignore the token (do not create the body).
             recordTreeError("unexpected-end-tag-after-head")
+        case .startTag(let n, let attrs, _)
+                where n == "base" || n == "basefont" || n == "bgsound"
+                    || n == "link" || n == "meta" || n == "noframes"
+                    || n == "script" || n == "style" || n == "template"
+                    || n == "title":
+            // "A start tag whose tag name is one of base, basefont, bgsound,
+            // link, meta, noframes, script, style, template, title" in the
+            // after-head mode (§13.2.6.4.6): parse error; push the head
+            // element pointer onto the stack of open elements, process the
+            // token using the in-head rules, then remove the head element
+            // pointer from the stack. For the mode-switching tokens
+            // (style, script, template), the in-head rule switches to the
+            // text or in-template mode and pushes the element; the head
+            // pointer is removed but the element stays, and the mode's
+            // previousModeBeforeText is set back to after-head so the mode
+            // returns here when the element's content ends.
+            recordTreeError("unexpected-start-tag-after-head")
+            if let head = headElementPointer {
+                openElements.append(head)
+                processInHead(token)
+                if case .text = insertionMode {
+                    previousModeBeforeText = .afterHead
+                }
+                if let idx = openElements.firstIndex(where: { $0 === head }) {
+                    openElements.remove(at: idx)
+                }
+            } else {
+                processInHead(token)
+            }
         case .startTag(let n, let attrs, _) where n == "body":
             appendHeadToOpenElements()
             let body = Element(namespace: .html, localName: "body")
