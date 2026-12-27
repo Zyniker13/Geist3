@@ -48,6 +48,26 @@ extension TreeBuilder {
             appendChildToCurrent(.element(el))
             openElements.append(el)
             formElementPointer = el
+        case .startTag(let n, let attrs, _) where n == "input":
+            // "A start tag whose tag name is input" in the in-table mode
+            // (§13.2.6.4.7): if the token has no "type" attribute, or its
+            // value is not "hidden" (case-insensitive), act as "anything else"
+            // (foster parent). Otherwise, parse error, insert the input, and
+            // immediately pop it.
+            let typeAttr = attrs.first { $0.name == "type" }?.value.lowercased()
+            if typeAttr != "hidden" {
+                recordTreeError("unexpected-input-in-table")
+                fosterParentingEnabled = true
+                insertionMode = .inBody
+                processInBody(token)
+                fosterParentingEnabled = false
+                return
+            }
+            recordTreeError("unexpected-hidden-input-in-table")
+            insertHTMLElement(n, attrs)
+            if let top = openElements.last, top.localName == "input" {
+                openElements.removeLast()
+            }
         case .startTag(let n, _, _) where n == "table":
             // "A start tag whose tag name is table" in the in-table mode
             // (§13.2.6.4.7): parse error. If the stack of open elements does
