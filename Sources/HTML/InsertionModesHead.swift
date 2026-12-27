@@ -289,6 +289,9 @@ extension TreeBuilder {
             body.attributes = attrs
             appendChildToCurrent(.element(body))
             openElements.append(body)
+            // §13.2.6.4.6: the after-head body start tag sets the frameset-ok
+            // flag to "not ok".
+            framesetOk = false
             insertionMode = .inBody
         case .startTag(let n, _, _) where n == "frameset":
             appendHeadToOpenElements()
