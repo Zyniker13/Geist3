@@ -56,6 +56,24 @@ extension Tokenizer {
             state = .commentStart
             return
         }
+        // "[CDATA[": consume those characters. If the adjusted current node
+        // is in a foreign namespace (the tokenizer's foreign-content depth is
+        // positive), switch to the CDATA section state; otherwise this is a
+        // cdata-in-html-content parse error and a bogus comment whose data is
+        // "[CDATA[" is created (§13.2.5.10).
+        if c == "[" && stream.peek(1) == "C" && stream.peek(2) == "D"
+            && stream.peek(3) == "A" && stream.peek(4) == "T"
+            && stream.peek(5) == "A" && stream.peek(6) == "[" {
+            for _ in 0..<7 { stream.consume() }
+            if foreignContentDepth > 0 {
+                state = .cdataSection
+            } else {
+                recordError("cdata-in-html-content")
+                currentComment = "[CDATA["
+                state = .bogusComment
+            }
+            return
+        }
         if c.lowercased() == "d" {
             // Check for the whole "DOCTYPE" keyword by peeking (without
             // consuming), so a failed match leaves the stream untouched and

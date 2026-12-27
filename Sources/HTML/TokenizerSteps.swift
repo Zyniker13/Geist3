@@ -194,6 +194,12 @@ extension Tokenizer {
             // End tags carry no attributes; any parsed ones are ignored
             // (a parse error the tree builder reports).
             tokens.append(.endTag(name: currentTagName))
+            // Leave foreign content when an <svg> or <math> end tag is seen
+            // (§13.2.5.10's foreign-content depth).
+            if (currentTagName == "svg" || currentTagName == "math"),
+               foreignContentDepth > 0 {
+                foreignContentDepth -= 1
+            }
         } else {
             // An "image" start tag is adjusted to "img" (§13.2.5.7's tag
             // name state: "if the tag name is image, this is a parse error;
@@ -206,6 +212,12 @@ extension Tokenizer {
             tokens.append(.startTag(name: tagName, attributes: currentAttributes,
                                     selfClosing: isSelfClosing))
             lastEmittedStartTagName = tagName
+            // Track the foreign-content depth for the CDATA-in-foreign-content
+            // rule (§13.2.5.10): an <svg> or <math> start tag enters foreign
+            // content; its end tag leaves it.
+            if (tagName == "svg" || tagName == "math"), !isSelfClosing {
+                foreignContentDepth += 1
+            }
             // Switch to the content-model state (§13.2.5.4's "the
             // appropriate end tag token"): a non-self-closing script, style,
             // or other rawtext/RCDATA element switches the tokenizer out of

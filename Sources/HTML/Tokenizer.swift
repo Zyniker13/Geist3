@@ -90,6 +90,12 @@ struct Tokenizer {
     /// The name of the last start tag the tokenizer emitted, for the
     /// "appropriate end tag token" check (§13.2.5.11).
     var lastEmittedStartTagName: String = ""
+    /// The foreign-content depth (§13.2.5.10's "[CDATA[" rule checks whether
+    /// the adjusted current node is in a foreign namespace): incremented when
+    /// the tokenizer emits an `<svg>` or `<math>` start tag and decremented
+    /// when its end tag is emitted, so a `<![CDATA[` inside foreign content
+    /// can switch to the CDATA section state.
+    var foreignContentDepth = 0
     /// The end tag name buffered during the RCDATA/RAWTEXT end tag name
     /// state.
     var rcdataEndTagBuffer: String = ""
