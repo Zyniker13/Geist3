@@ -5,9 +5,15 @@ import Foundation
 extension TreeBuilder {
     mutating func processInitial(_ token: Token) {
         switch token {
-        case .doctype(let name, let pub, let sys, _):
+        case .doctype(let name, let pub, let sys, let correct):
             document.children.append(.documentType(
                 DocumentType(name: name ?? "", publicID: pub, systemID: sys)))
+            // §13.2.6.4.3.2: a doctype that matches a quirks condition (or is
+            // absent) sets the Document to quirks mode. The force-quirks flag
+            // is the token's `correct` field inverted (a correct doctype has
+            // force-quirks off).
+            quirksMode = TreeBuilder.isQuirksMode(name: name, publicID: pub,
+                                                  systemID: sys, forceQuirks: !correct)
             insertionMode = .beforeHTML
         default:
             recordTreeError("expected-doctype-but-got-\(tokenKind(token).lowercased())")

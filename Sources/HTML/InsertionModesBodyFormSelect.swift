@@ -141,10 +141,25 @@ extension TreeBuilder {
     /// Returns true when the tag was handled.
     mutating func processInBodyTableTemplateForeignTag(_ name: String, _ attrs: [Attribute], selfClosing: Bool) -> Bool {
         if name == "table" {
+            // "A start tag whose tag name is table" in the in-body mode
+            // (§13.2.6.4.5): if the Document is not in quirks mode and the
+            // stack has a p element in button scope, close a p element. Then
+            // insert the table, set the frameset-ok flag to "not ok", and
+            // switch to the in-table mode.
+            if !quirksMode, hasPInButtonScope() {
+                generateImpliedEndTags(except: "p")
+                if case .element(let c) = currentNode, c.localName == "p" {
+                    while let top = openElements.last {
+                        openElements.removeLast()
+                        if top.localName == "p" { break }
+                    }
+                }
+            }
             if !hasInScope("table") {
                 insertHTMLElement(name, attrs)
                 insertionMode = .inTable
             }
+            framesetOk = false
             return true
         }
         if name == "template" {

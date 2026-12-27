@@ -46,6 +46,11 @@ struct TreeBuilder {
     /// character token, sets it to false; the in-body frameset and form start
     /// tags ignore the token when it is false.
     var framesetOk: Bool = true
+    /// Whether the Document is in quirks mode (§13.2.6.4.3.2), set from the
+    /// doctype token in the initial insertion mode. A document with no doctype
+    /// is in quirks mode, so this defaults to true until a non-quirks doctype
+    /// is seen.
+    var quirksMode: Bool = true
     /// Whether foster parenting is enabled (§13.2.6.4.7's "anything else" in
     /// the in-table mode enables it while the token is processed in body).
     var fosterParentingEnabled: Bool = false
