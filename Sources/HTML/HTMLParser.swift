@@ -93,12 +93,36 @@ public enum HTMLParser {
         // the script data state, plaintext is PLAINTEXT, and everything else
         // is the data state.
         let startState: TokenizerState
-        switch context.localName {
-        case "title", "textarea": startState = .rcdata
-        case "style", "xmp", "iframe", "noembed", "noframes": startState = .rawtext
-        case "script": startState = .scriptData
-        case "plaintext": startState = .plaintext
-        default: startState = .data
+        // An HTML integration point (svg/math title, desc, foreignObject, 
+        // mi/mo/mn/ms/mtext, annotation-xml with an HTML encoding) has HTML 
+        // content, so the fragment's tokenizer starts in the data state 
+        // regardless of the context's tag name (§13.4's "initialize an HTML 
+        // fragment parser" uses the adjusted current node's parser namespace).
+        let isIntegrationPoint: Bool
+        switch context.namespace {
+        case .svg:
+            isIntegrationPoint = context.localName == "foreignObject"
+                || context.localName == "desc" || context.localName == "title"
+        case .mathML:
+            isIntegrationPoint = context.localName == "mi" || context.localName == "mo"
+                || context.localName == "mn" || context.localName == "ms"
+                || context.localName == "mtext"
+                || (context.localName == "annotation-xml"
+                    && (context.attribute("encoding")?.lowercased() == "text/html"
+                        || context.attribute("encoding")?.lowercased() == "application/xhtml+xml"))
+        default:
+            isIntegrationPoint = false
+        }
+        if isIntegrationPoint {
+            startState = .data
+        } else {
+            switch context.localName {
+            case "title", "textarea": startState = .rcdata
+            case "style", "xmp", "iframe", "noembed", "noframes": startState = .rawtext
+            case "script": startState = .scriptData
+            case "plaintext": startState = .plaintext
+            default: startState = .data
+            }
         }
         var tokenizer = Tokenizer(normalized, startState: startState)
         let tokens = tokenizer.tokenize()
