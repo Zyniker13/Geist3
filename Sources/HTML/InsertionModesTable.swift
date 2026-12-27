@@ -122,10 +122,17 @@ extension TreeBuilder {
             }
             resetInsertionModeAppropriately()
         case .character(let text):
-            // "Anything else" in the in-table mode (§13.2.6.4.7): parse
-            // error, enable foster parenting, process the token using the
-            // in-body rules, then disable foster parenting. The character
-            // token is foster parented when it is misnested in a table.
+            // "A character token, if the current node is table, tbody,
+            // template, tfoot, thead, or tr element" (§13.2.6.4.7): switch to
+            // the in-table text mode and reprocess the token. Otherwise
+            // ("anything else"): parse error, enable foster parenting, process
+            // the token using the in-body rules, then disable foster parenting.
+            if let top = openElements.last, isTableSection(top) {
+                originalInsertionModeBeforeTableText = .inTable
+                insertionMode = .inTableText
+                processInTableText(token)
+                return
+            }
             recordTreeError("unexpected-character-in-table")
             fosterParentingEnabled = true
             insertionMode = .inBody
@@ -264,4 +271,52 @@ extension TreeBuilder {
         insertionMode = .inRow
     }
 
+
+    /// The in-table text insertion mode (§13.2.6.4.10): a NUL character is
+    /// ignored; any other character token is appended to the pending table
+    /// character tokens; anything else flushes the pending tokens (foster-
+    /// parenting the non-whitespace ones via the in-table "anything else"
+    /// rules, or inserting the whitespace ones), then returns to the original
+    /// insertion mode and reprocesses the token.
+    mutating func processInTableText(_ token: Token) {
+        switch token {
+        case .character(let text):
+            if text == "\u{0000}" {
+                recordTreeError("unexpected-null-in-table-text")
+                return
+            }
+            pendingTableCharacterTokens.append(text)
+        default:
+            // Flush the pending table character tokens.
+            flushPendingTableCharacterTokens()
+            insertionMode = originalInsertionModeBeforeTableText
+            process(token)
+        }
+    }
+
+    /// Flush the pending table character tokens (§13.2.6.4.10): if any is a
+    /// non-ASCII-whitespace character token, this is a parse error and the
+    /// tokens are reprocessed using the in-table "anything else" rules (which
+    /// foster parent them); otherwise the characters are inserted as-is.
+    mutating func flushPendingTableCharacterTokens() {
+        let pending = pendingTableCharacterTokens
+        pendingTableCharacterTokens = []
+        let hasNonWhitespace = pending.contains { text in
+            !text.allSatisfy({ $0 == "\t" || $0 == "\n" || $0 == "\u{0C}"
+                              || $0 == "\r" || $0 == " " })
+        }
+        if hasNonWhitespace {
+            recordTreeError("unexpected-char-in-table")
+            fosterParentingEnabled = true
+            for text in pending {
+                insertionMode = .inBody
+                processInBody(.character(text))
+            }
+            fosterParentingEnabled = false
+        } else {
+            for text in pending {
+                insertText(text)
+            }
+        }
+    }
 }

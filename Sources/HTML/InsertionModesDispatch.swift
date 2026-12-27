@@ -52,6 +52,8 @@ extension TreeBuilder {
             processAfterBody(token)
         case .inFrameset:
             processInFrameset(token)
+        case .inTableText:
+            processInTableText(token)
         case .inColumnGroup:
             processInColumnGroup(token)
         case .inCaption:
@@ -293,6 +295,13 @@ extension TreeBuilder {
     /// generate the implied head and body when the parse ends before they
     /// were created.
     mutating func finish() {
+        // Flush any pending table character tokens (§13.2.6.4.10): the
+        // end-of-file token is a non-character token, so the in-table text
+        // mode flushes them before the parse ends.
+        if !pendingTableCharacterTokens.isEmpty {
+            flushPendingTableCharacterTokens()
+            insertionMode = originalInsertionModeBeforeTableText
+        }
         // In fragment mode (§13.4), there is no implied html, head, or body:
         // the fragment simply holds the parsed nodes.
         if fragment != nil {

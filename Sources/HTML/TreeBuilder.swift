@@ -50,10 +50,18 @@ struct TreeBuilder {
     /// the in-table mode enables it while the token is processed in body).
     var fosterParentingEnabled: Bool = false
     /// Set when a `<pre>` or `<listing>` element has just been inserted and
-    /// the next character token's leading U+000A should be ignored (§13.2.6.4.5's
+    /// the next character token's leading U+000A should be ignored (§13.2.5's
     /// "newlines at the start of pre blocks are ignored as an authoring
     /// convenience").
     var snapLeadingNewline = false
+    /// The pending table character tokens (§13.2.6.4.10's "in table text"
+    /// mode): character tokens collected while the current node is a table,
+    /// tbody, template, tfoot, thead, or tr element, flushed when a non-
+    /// character token arrives.
+    var pendingTableCharacterTokens: [String] = []
+    /// The insertion mode to return to after flushing the pending table
+    /// character tokens (§13.2.6.4.10's "original insertion mode").
+    var originalInsertionModeBeforeTableText: InsertionMode = .inTable
     /// The parser's fragment context element (§13.4): when non-null, the
     /// parser is parsing an HTML fragment in the context of this element,
     /// and the "reset the insertion mode appropriately" steps and the
