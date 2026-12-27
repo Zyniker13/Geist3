@@ -331,7 +331,7 @@ extension TreeBuilder {
         if processInBodyTableTemplateForeignTag(name, attrs, selfClosing: selfClosing) {
             return
         }
-        insertStartTagInBody(name, attrs)
+        insertStartTagInBody(name, attrs, selfClosing: selfClosing)
         // Newline snapping (§13.2.6.4.5): a <pre> or <listing> start tag is
         // followed by ignoring a leading U+000A character token.
         if name == "pre" || name == "listing" {

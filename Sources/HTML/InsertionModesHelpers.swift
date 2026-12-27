@@ -60,7 +60,7 @@ extension TreeBuilder {
         }
     }
 
-    mutating func insertStartTagInBody(_ name: String, _ attrs: [Attribute]) {
+    mutating func insertStartTagInBody(_ name: String, _ attrs: [Attribute], selfClosing: Bool = false) {
         // Foreign content (§13.2.6.5): when the current node is in the SVG
         // or MathML namespace and is not an HTML integration point, the new
         // element is inserted in the foreign namespace with its attributes
@@ -86,7 +86,10 @@ extension TreeBuilder {
             let el = Element(namespace: currentNS, localName: elementName)
             el.attributes = adjustForeignAttributes(attrs, namespace: currentNS)
             appendChildToCurrent(.element(el))
-            if !isVoid(name) { openElements.append(el) }
+            // A self-closing foreign element (§13.2.6.5's "if the token has
+            // its self-closing flag set"): pop it immediately so it does not
+            // establish foreign content for subsequent siblings.
+            if !isVoid(name), !selfClosing { openElements.append(el) }
             return
         }
         let el = Element(namespace: .html, localName: name)
