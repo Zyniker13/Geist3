@@ -32,11 +32,19 @@ extension TreeBuilder {
                              || $0 == "\r" || $0 == " " }) {
             framesetOk = false
         }
+        // Foreign content (§13.2.6.5): "A character token that is U+0000 NULL:
+        // parse error. Insert a U+FFFD REPLACEMENT CHARACTER character." When
+        // the current node is in the SVG or MathML namespace, a NUL in the
+        // character token is replaced by U+FFFD.
+        var effectiveText = text
+        if currentForeignContentNamespace() != nil, effectiveText.contains("\u{0000}") {
+            recordTreeError("unexpected-null-in-foreign-content")
+            effectiveText = String(effectiveText.map { $0 == "\u{0000}" ? "\u{FFFD}" : $0 })
+        }
         // Newline snapping (§13.2.6.4.5's pre/listing rule): when a <pre> or
         // <listing> was just inserted, the next character token's leading
         // U+000A is ignored ("newlines at the start of pre blocks are ignored
         // as an authoring convenience").
-        var effectiveText = text
         if snapLeadingNewline {
             snapLeadingNewline = false
             if effectiveText.first == "\n" {
