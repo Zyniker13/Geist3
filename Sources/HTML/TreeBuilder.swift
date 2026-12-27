@@ -125,6 +125,12 @@ struct TreeBuilder {
         case "template": return .inTemplate
         case "frameset": return .inFrameset
         case "head": return .inHead
+        // The fragment context "html" (§13.4's "reset the insertion mode
+        // appropriately"): the stack contains the root (html) element, and
+        // the reset algorithm sets node to the fragment context element
+        // (html). The head element pointer is null (no head has been created),
+        // so the insertion mode is "before head".
+        case "html": return .beforeHead
         default: return .inBody
         }
     }
