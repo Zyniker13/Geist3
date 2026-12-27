@@ -174,11 +174,21 @@ extension TreeBuilder {
             || name == "tbody" || name == "td" || name == "tfoot"
             || name == "th" || name == "thead" || name == "tr":
             // "A start tag whose tag name is one of caption, col, colgroup,
-            // tbody, td, tfoot, th, thead, tr" (§13.2.6.4.13): parse error; pop
-            // the current node off the stack of open elements until a caption
-            // element has been popped; clear the list of active formatting
-            // elements up to the last marker; reconsume in the in-table mode.
-            recordTreeError("unexpected-table-element-in-caption")
+            // tbody, td, tfoot, th, thead, tr" (§13.2.6.4.13): if the stack
+            // of open elements does not have a caption element in table scope,
+            // this is a parse error; ignore the token (fragment case).
+            // Otherwise, generate implied end tags; if the current node is not
+            // a caption element, parse error; pop until a caption element has
+            // been popped; clear the list of active formatting elements up to
+            // the last marker; switch to in-table; reprocess the token.
+            if !hasInTableScope("caption") {
+                recordTreeError("unexpected-table-element-in-caption")
+                return
+            }
+            generateImpliedEndTags()
+            if case .element(let current) = currentNode, current.localName != "caption" {
+                recordTreeError("unexpected-table-element-in-caption")
+            }
             while let top = openElements.last {
                 openElements.removeLast()
                 if top.localName == "caption" { break }
