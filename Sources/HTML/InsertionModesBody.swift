@@ -37,7 +37,7 @@ extension TreeBuilder {
         // the current node is in the SVG or MathML namespace, a NUL in the
         // character token is replaced by U+FFFD.
         var effectiveText = text
-        if currentForeignContentNamespace() != nil, effectiveText.contains("\u{0000}") {
+        if currentForeignNamespace() != nil, effectiveText.contains("\u{0000}") {
             recordTreeError("unexpected-null-in-foreign-content")
             effectiveText = String(effectiveText.map { $0 == "\u{0000}" ? "\u{FFFD}" : $0 })
         }
