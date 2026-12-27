@@ -51,6 +51,9 @@ extension TreeBuilder {
                 effectiveText = String(effectiveText.dropFirst())
             }
         }
+        // An empty character token (for example a pre/listing newline that was
+        // snapped away) inserts nothing.
+        if effectiveText.isEmpty { return }
         // Foster parenting (§13.2.6.5) applies to non-whitespace character
         // tokens misnested in a table; whitespace-only text stays in the
         // table (§13.2.6.4.7's whitespace character tokens).
