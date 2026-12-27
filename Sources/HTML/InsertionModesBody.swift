@@ -327,6 +327,21 @@ extension TreeBuilder {
         }
         // "Any other start tag" that is a formatting element (§13.2.6.4.5):
         // reconstruct the active formatting elements, insert, and track it.
+        // "A start tag whose tag name is a" (§13.2.6.4.5) has a special rule:
+        // if the list of active formatting elements contains an a element
+        // between the last marker (or the start) and the end, run the adoption
+        // agency algorithm for that a element, remove it from the list and the
+        // stack, then reconstruct and insert the new a.
+        if name == "a", let existingA = lastFormattingElement("a") {
+            recordTreeError("unexpected-start-tag-implies-end-tag")
+            adoptionAgencyAlgorithm("a")
+            removeFromActiveFormatting(existingA)
+            if let idx = openElements.firstIndex(where: { $0 === existingA }) {
+                openElements.remove(at: idx)
+            }
+            insertFormattingElement("a", attrs)
+            return
+        }
         if isFormattingElement(name) {
             insertFormattingElement(name, attrs)
             return
