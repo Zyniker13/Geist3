@@ -15,6 +15,17 @@ extension TreeBuilder {
             quirksMode = TreeBuilder.isQuirksMode(name: name, publicID: pub,
                                                   systemID: sys, forceQuirks: !correct)
             insertionMode = .beforeHTML
+        case .comment(let data):
+            // "A comment token" in the initial mode (§13.2.6.4.1): insert a
+            // comment given (the Document object, null).
+            document.children.append(.comment(Comment(data)))
+        case .processingInstruction(let target, let data):
+            // "A processing instruction token" in the initial mode
+            // (§13.2.6.4.1): insert a processing instruction given (the
+            // Document object, null). The Node enum has no processing-
+            // instruction case, so the PI is inserted as a comment whose data
+            // is "?" + target + data + "?".
+            document.children.append(.comment(Comment("?\(target)\(data)?")))
         default:
             recordTreeError("expected-doctype-but-got-\(tokenKind(token).lowercased())")
             insertionMode = .beforeHTML

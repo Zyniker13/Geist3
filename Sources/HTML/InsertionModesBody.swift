@@ -9,6 +9,13 @@ extension TreeBuilder {
             insertTextInBody(text)
         case .comment(let data):
             insertElementComment(data)
+        case .processingInstruction(let target, let data):
+            // "A processing instruction token" in the in-body mode
+            // (§13.2.6.4.5): insert a processing instruction. The Node enum
+            // has no processing-instruction case, so the PI is inserted as a
+            // comment whose data is "?" + target + data + "?" (the PI's target
+            // and data joined, wrapped in question marks).
+            insertElementComment("?\(target)\(data)?")
         case .startTag(let name, let attrs, let selfClosing):
             processInBodyStartTag(name, attrs, selfClosing: selfClosing)
         case .endTag(let name):
