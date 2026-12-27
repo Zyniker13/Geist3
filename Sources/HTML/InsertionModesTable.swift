@@ -176,17 +176,109 @@ extension TreeBuilder {
     mutating func processInRow(_ token: Token) {
         switch token {
         case .startTag(let n, let attrs, _) where n == "td" || n == "th":
+            // "A start tag whose tag name is one of th, td" in the in-row
+            // mode (§13.2.6.4.14): clear the stack back to a table row
+            // context, insert the element, switch to in-cell, and insert a
+            // marker at the end of the list of active formatting elements.
+            clearStackToTableRowContext()
             insertHTMLElement(n, attrs)
             insertionMode = .inCell
+            activeFormattingElements.append(.marker)
         case .endTag(let n) where n == "tr":
-            popUntil("tr")
+            // "An end tag whose tag name is tr" in the in-row mode
+            // (§13.2.6.4.14): if the stack does not have a tr element in
+            // table scope, parse error and ignore. Otherwise, clear the stack
+            // back to a table row context, pop the current node (the tr), and
+            // switch to in-table-body.
+            if !hasInScope("tr", tableScope: true) {
+                recordTreeError("unexpected-end-tag-tr-in-row")
+                return
+            }
+            clearStackToTableRowContext()
+            if openElements.last?.localName == "tr" {
+                openElements.removeLast()
+            }
             insertionMode = .inTableBody
+        case .startTag(let n, _, _)
+            where n == "caption" || n == "col" || n == "colgroup"
+            || n == "tbody" || n == "tfoot" || n == "thead" || n == "tr":
+            // "A start tag whose tag name is one of caption, col, colgroup,
+            // tbody, tfoot, thead, tr" in the in-row mode (§13.2.6.4.14): if
+            // the stack does not have a tr element in table scope, parse error
+            // and ignore. Otherwise, clear the stack back to a table row
+            // context, pop the current node (the tr), switch to in-table-body,
+            // and reprocess the token.
+            if !hasInScope("tr", tableScope: true) {
+                recordTreeError("unexpected-start-tag-in-row")
+                return
+            }
+            clearStackToTableRowContext()
+            if openElements.last?.localName == "tr" {
+                openElements.removeLast()
+            }
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .endTag(let n) where n == "table":
+            // "An end tag whose tag name is table" in the in-row mode
+            // (§13.2.6.4.14): same as the start-tag rule above.
+            if !hasInScope("tr", tableScope: true) {
+                recordTreeError("unexpected-end-tag-table-in-row")
+                return
+            }
+            clearStackToTableRowContext()
+            if openElements.last?.localName == "tr" {
+                openElements.removeLast()
+            }
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .endTag(let n) where n == "tbody" || n == "tfoot" || n == "thead":
+            // "An end tag whose tag name is one of tbody, tfoot, thead" in
+            // the in-row mode (§13.2.6.4.14): if the stack does not have an
+            // element in table scope with this tag name, parse error and
+            // ignore. If the stack does not have a tr element in table scope,
+            // ignore. Otherwise, clear the stack back to a table row context,
+            // pop the current node (the tr), switch to in-table-body, and
+            // reprocess the token.
+            if !hasInScope(n, tableScope: true) {
+                recordTreeError("unexpected-end-tag-in-row")
+                return
+            }
+            if !hasInScope("tr", tableScope: true) {
+                return
+            }
+            clearStackToTableRowContext()
+            if openElements.last?.localName == "tr" {
+                openElements.removeLast()
+            }
+            insertionMode = .inTableBody
+            processInTableBody(token)
+        case .endTag(let n) where n == "body" || n == "caption" || n == "col"
+            || n == "colgroup" || n == "html" || n == "td" || n == "th":
+            // "An end tag whose tag name is one of body, caption, col,
+            // colgroup, html, td, th" in the in-row mode (§13.2.6.4.14):
+            // parse error, ignore the token.
+            recordTreeError("unexpected-end-tag-in-row")
         case .character(let text):
-            insertionMode = .inTableBody
-            processInTableBody(token)
+            // "Anything else" in the in-row mode (§13.2.6.4.14): process the
+            // token using the in-table rules.
+            insertionMode = .inTable
+            processInTable(token)
         default:
-            insertionMode = .inTableBody
-            processInTableBody(token)
+            // "Anything else" in the in-row mode (§13.2.6.4.14): process the
+            // token using the in-table rules.
+            insertionMode = .inTable
+            processInTable(token)
+        }
+    }
+
+    /// Clear the stack back to a table row context (§13.2.6.4.14): while the
+    /// current node is not a tr, template, or html element, pop the current
+    /// node off the stack of open elements.
+    mutating func clearStackToTableRowContext() {
+        while let top = openElements.last {
+            if top.localName == "tr" || top.localName == "template"
+                || top.localName == "html" { break }
+            openElements.removeLast()
         }
     }
 
